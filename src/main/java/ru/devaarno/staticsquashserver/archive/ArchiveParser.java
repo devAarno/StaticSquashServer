@@ -24,7 +24,6 @@ import ru.devaarno.staticsquashserver.mime.MimeTypeResolver;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Path;
 import java.util.function.BiConsumer;
 
@@ -32,8 +31,6 @@ public interface ArchiveParser {
     
 
     ArchiveDescriptor initScan();
-
-    void fillOutput(final String entryPath, final OutputStream outputStream) throws IOException;
 
     ArchiveFormat format();
 

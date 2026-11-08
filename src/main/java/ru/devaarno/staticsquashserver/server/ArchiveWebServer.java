@@ -80,18 +80,6 @@ public final class ArchiveWebServer {
 
             // Blocking CompletableFuture::get() is OK here because a data sending is delegated to the ContentProvider
             contentProvider.fillOutput(request, response, entryInfo).get(5, TimeUnit.MINUTES);
-            /*try {
-                resp.headers().contentLength(entryInfo.size());
-                resp.headers().set(HeaderNames.CONTENT_TYPE, entryInfo.mediaType().text());
-                this.archiveParser.fillOutput(entryInfo.path(), resp.outputStream());
-            } catch (final FileNotFoundException e) {
-                resp.status(Status.NOT_FOUND_404);
-                resp.send("File not found: " + e.getMessage());
-            } catch (final IOException e) {
-                resp.status(Status.INTERNAL_SERVER_ERROR_500);
-                resp.send("Error: " + e.getMessage());
-            }*/
-
         };
     }
 
@@ -110,6 +98,7 @@ public final class ArchiveWebServer {
 
     public void stop() {
         LOGGER.info("Stopping server...");
+        contentProvider.stop();
         server.stop();
         shutdownLatch.countDown();
         LOGGER.info("Server stopped");

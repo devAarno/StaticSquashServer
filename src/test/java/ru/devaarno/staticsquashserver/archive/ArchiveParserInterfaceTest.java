@@ -23,7 +23,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
 import java.nio.file.Path;
 import java.util.Objects;
@@ -35,10 +34,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.archive.Common.FILE_SHOULD_BE_FOUND;
+import static ru.devaarno.staticsquashserver.archive.Common.readEntry;
 
 /**
  * Integration tests for ArchiveParser implementations using test archives.
  * Tests all ArchiveParser interface methods across ZIP, TAR.GZ, and TAR.XZ formats.
+ *
+ * The method `readEntry` is an internal test function.
  */
 class ArchiveParserInterfaceTest {
 
@@ -63,6 +66,7 @@ class ArchiveParserInterfaceTest {
             "Test TAR.XZ archive URI should be resolved without exceptions"
     );
 
+    private static final long INDEX_HTML_CRC32 = 3005742938L;
     private static final long SPACES_TXT_CRC32 = 832580676L;
     private static final long LARGE_DUMMY_BIN_CRC32 = 2694514304L;
     private static final long LEVEL3_JSON_CRC32 = 4118783144L;
@@ -150,79 +154,91 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testFillOutput(ArchiveFormat format) throws Exception {
+    void testForEachEntryStreamsEntryContent(ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
-        try (final var byteArrayOutputStream = new ByteArrayOutputStream()) {
-            parser.fillOutput("index.html", byteArrayOutputStream);
-            final var bytes = byteArrayOutputStream.toByteArray();
-            assertNotNull(bytes, "index.html stream should not be null");
-            assertTrue(bytes.length > 0, "index.html should have content");
-        }
+        final var bytes = assertDoesNotThrow(
+                () -> readEntry(parser, "index.html"),
+                FILE_SHOULD_BE_FOUND
+        );
+
+        assertNotNull(bytes, "`index.html` bytes should not be null");
+        assertTrue(bytes.length > 0, "`index.html` should have content");
+
+        final CRC32 crc32 = new CRC32();
+        crc32.update(bytes);
+        assertEquals(INDEX_HTML_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testFillOutputDeepNested(ArchiveFormat format) throws Exception {
+    void testForEachEntryDeepNested(ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
-        try (final var byteArrayOutputStream = new ByteArrayOutputStream()) {
-            parser.fillOutput("data/nested/deep/level3.json", byteArrayOutputStream);
-            final var bytes = byteArrayOutputStream.toByteArray();
-            assertNotNull(bytes, "level3.json stream should not be null");
-            final CRC32 crc32 = new CRC32();
-            crc32.update(bytes);
-            assertEquals(LEVEL3_JSON_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
-        }
+        final var bytes = assertDoesNotThrow(
+                () -> readEntry(parser, "data/nested/deep/level3.json"),
+                FILE_SHOULD_BE_FOUND
+        );
+
+        assertNotNull(bytes, "`level3.json` bytes should not be null");
+        assertTrue(bytes.length > 0, "`level3.json` should have content");
+
+        final CRC32 crc32 = new CRC32();
+        crc32.update(bytes);
+        assertEquals(LEVEL3_JSON_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testFillOutputFileWithSpaces(ArchiveFormat format) throws Exception {
+    void testForEachEntryFileWithSpaces(ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
-        try (final var byteArrayOutputStream = new ByteArrayOutputStream()) {
-            parser.fillOutput("file with spaces.txt", byteArrayOutputStream);
-            final var bytes = byteArrayOutputStream.toByteArray();
-            assertNotNull(bytes, "file with spaces.txt stream should not be null");
-            final CRC32 crc32 = new CRC32();
-            crc32.update(bytes);
-            assertEquals(SPACES_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
-        }
+        final var bytes = assertDoesNotThrow(
+                () -> readEntry(parser, "file with spaces.txt"),
+                FILE_SHOULD_BE_FOUND
+        );
+
+        assertNotNull(bytes, "`file with spaces.txt` stream should not be null");
+        assertTrue(bytes.length > 0, "`file with spaces.txt` should have content");
+
+        final CRC32 crc32 = new CRC32();
+        crc32.update(bytes);
+        assertEquals(SPACES_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testFillOutputLargeFile(ArchiveFormat format) throws Exception {
+    void testForEachEntryLargeFile(ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
-        try (final var byteArrayOutputStream = new ByteArrayOutputStream()) {
-            parser.fillOutput("data/large_dummy.bin", byteArrayOutputStream);
-            final var bytes = byteArrayOutputStream.toByteArray();
-            assertNotNull(bytes, "large_dummy.bin stream should not be null");
-            assertEquals(65536, bytes.length, "large_dummy.bin should be 65536 bytes");
-            final CRC32 crc32 = new CRC32();
-            crc32.update(bytes);
-            assertEquals(LARGE_DUMMY_BIN_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
-        }
+        final var bytes = assertDoesNotThrow(
+                () -> readEntry(parser, "data/large_dummy.bin"),
+                FILE_SHOULD_BE_FOUND
+        );
+
+        assertNotNull(bytes, "`large_dummy.bin` bytes should not be null");
+        assertEquals(65536, bytes.length, "`large_dummy.bin` should be 65536 bytes");
+
+        final CRC32 crc32 = new CRC32();
+        crc32.update(bytes);
+        assertEquals(LARGE_DUMMY_BIN_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testFillOutputNotFound(ArchiveFormat format)  throws Exception {
+    void testForEachEntryNotFound(ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
-        try (final var byteArrayOutputStream = new ByteArrayOutputStream()) {
-            assertThrowsExactly(
-                    FileNotFoundException.class,
-                    () -> parser.fillOutput("nonexistent_file.txt", byteArrayOutputStream)
-            );
-        }
+        assertThrowsExactly(
+                FileNotFoundException.class,
+                () -> readEntry(parser, "nonexistent_file.txt"),
+                "A file should not be found"
+        );
     }
 
     @ParameterizedTest

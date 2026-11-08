@@ -24,10 +24,8 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.CompressorInputStream;
 
 import java.io.BufferedInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -75,25 +73,6 @@ abstract class AbstractTarArchiveParser implements ArchiveParser {
         return new ArchiveDescriptor(actualArchivePath, format(), entries);
     }
     
-    @Override
-    public void fillOutput(final String entryPath, final OutputStream outputStream) throws IOException {
-        try (
-                final var fis = Files.newInputStream(actualArchivePath);
-                final var bis = new BufferedInputStream(fis);
-                final var cis = getCompressionChainMethod(bis);
-                final var tais = new TarArchiveInputStream(cis)
-        ) {
-            TarArchiveEntry entry;
-            while ((entry = tais.getNextEntry()) != null) {
-                if (entry.getName().equals(entryPath)) {
-                    tais.transferTo(outputStream);
-                    return;
-                }
-            }
-        }
-        throw new FileNotFoundException();
-    }
-
     @Override
     public void forEachEntry(BiConsumer<String, InputStream> action) throws IOException {
         try (
