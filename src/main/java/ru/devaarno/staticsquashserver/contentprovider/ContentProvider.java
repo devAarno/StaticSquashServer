@@ -31,10 +31,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -154,10 +156,17 @@ public class ContentProvider {
             LOGGER.log(Level.INFO, "The scan plan contains {0} entities.", plan.size());
             try {
                 archiveParser.forEachEntry((final String name, final InputStream inputStream) -> {
-                    for (final var item : plan) {
-                        if (item.archiveEntryInfo().path().equals(name)) {
-                            serve(item, inputStream);
-                        }
+                    final var matching = plan.stream()
+                            .filter(item -> item.archiveEntryInfo().path().equals(name))
+                            .toList();
+                    if (matching.size() == 1) {
+                        // Common case: stream the entry directly without buffering.
+                        serve(inputStream, matching.get(0));
+                    } else if (matching.size() > 1) {
+                        // Duplicate requests for the same entry share one archive stream, which can
+                        // be consumed only once. Buffer it and fan out to every requester. This is a
+                        // rare duplicate-request edge case; the single-request path still streams.
+                        serve(inputStream, matching);
                     }
                 });
             } catch (final IOException e) {
@@ -191,7 +200,7 @@ public class ContentProvider {
         LOGGER.log(Level.INFO, "Archive scan loop has been finished.");
     }
 
-    private void serve(final RequestResponseTask item, final InputStream inputStream) {
+    private void serve(final InputStream inputStream, final RequestResponseTask item) {
         item.response().headers().contentLength(item.archiveEntryInfo().size());
         item.response().headers().set(HeaderNames.CONTENT_TYPE, item.archiveEntryInfo().mediaType().text());
         try {
@@ -202,6 +211,48 @@ public class ContentProvider {
         }
         item.isDone().complete(true);
         LOGGER.log(Level.INFO, "Done: {0}", item.archiveEntryInfo().path());
+    }
+
+    private void serve(final InputStream inputStream, final Iterable<RequestResponseTask> items) {
+
+        for (final var item : items) {
+            item.response().headers().contentLength(item.archiveEntryInfo().size());
+            item.response().headers().set(HeaderNames.CONTENT_TYPE, item.archiveEntryInfo().mediaType().text());
+        }
+
+        byte[] buffer = new byte[16 * 1024];
+        int bytesRead;
+
+        try {
+            while ((bytesRead = inputStream.read(buffer)) != -1) {
+                final byte[] dataChunk = Arrays.copyOf(buffer, bytesRead);
+
+                // Create and close the executor FOR EACH data chunk.
+                // When exiting this try-block, the code STOPS and waits for all threads.
+                try (final var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                    for (final var item : items) {
+                        executor.submit(() -> {
+                            try {
+                                item.response().outputStream().write(dataChunk);
+                            } catch (final IOException e) {
+                                LOGGER.log(Level.SEVERE, "Write error: {0}", e.getMessage());
+                                // No actions ?
+                            }
+                        });
+                    }
+                }
+            }
+        } catch (final IOException e) {
+            for (final var item : items) {
+                item.response().status(INTERNAL_SERVER_ERROR_500);
+            }
+            LOGGER.log(Level.SEVERE, "Unable to transfer data.", e);
+        }
+
+        for (final var item : items) {
+            item.isDone().complete(true);
+            LOGGER.log(Level.INFO, "Done: {0}", item.archiveEntryInfo().path());
+        }
     }
 
     private void failAll(final Iterable<RequestResponseTask> tasks) {
