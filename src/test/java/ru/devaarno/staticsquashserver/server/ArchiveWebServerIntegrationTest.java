@@ -46,7 +46,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 @ParameterizedClass
 @ValueSource(strings = {"tar.gz", "tar.xz", "zip"})
-// @TestInstance(PER_CLASS) does not alloed here due to compilation errors
+// @TestInstance(PER_CLASS) does not allow here due to compilation errors
 class ArchiveWebServerIntegrationTest {
 
     private static final long INDEX_HTML_CRC32 = 3005742938L;
