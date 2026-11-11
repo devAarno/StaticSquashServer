@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -108,7 +109,7 @@ class ErrorHandlingTest {
     }
 
     @Test
-    void testConcurrentErrorHandling() throws Exception {
+    void testConcurrentErrorHandling() {
         int concurrentRequests = 10;
         Thread[] threads = new Thread[concurrentRequests];
         final int[] errorCount = {0};
@@ -129,8 +130,8 @@ class ErrorHandlingTest {
             threads[i].start();
         }
         
-        for (Thread thread : threads) {
-            thread.join(5000);
+        for (final var thread : threads) {
+            assertDoesNotThrow(() -> thread.join(5000));
         }
         
         assertTrue(errorCount[0] + successCount[0] > 0, "At least one request should succeed or error");

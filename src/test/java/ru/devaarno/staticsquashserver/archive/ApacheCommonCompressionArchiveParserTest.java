@@ -28,20 +28,23 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.Closeable;
-import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.stream.Stream;
-import java.util.zip.CRC32;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.Crc32.CHECKSUM_MISMATCH;
+import static ru.devaarno.staticsquashserver.Crc32.FILE_WITH_SPACES_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.LARGE_DUMMY_BIN_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.LEVEL3_JSON_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.crc32;
 
 /**
  * Unit tests for ArchiveParser implementations.
@@ -63,21 +66,20 @@ class ApacheCommonCompressionArchiveParserTest {
             "Test TAR.XZ archive URI should be resolved without exceptions"
     );
 
-    private static final long SPACES_TXT_CRC32 = 832580676L;
-    private static final long LARGE_DUMMY_BIN_CRC32 = 2694514304L;
-    private static final long LEVEL3_JSON_CRC32 = 4118783144L;
-    private static final String CHECKSUM_MISMATCH = "CRC32 checksum mismatch";
-
     record StreamHandler(
             InputStream fileStream,
             CompressorInputStream compressorInputStream,
             TarArchiveInputStream tarArchiveInputStream
     ) implements Closeable  {
         @Override
-        public void close() throws IOException {
-            tarArchiveInputStream.close();
-            compressorInputStream.close();
-            fileStream.close();
+        public void close() {
+            assertDoesNotThrow(
+                    () -> {
+                        tarArchiveInputStream.close();
+                        compressorInputStream.close();
+                        fileStream.close();
+                    }
+            );
         }
     }
 
@@ -144,9 +146,7 @@ class ApacheCommonCompressionArchiveParserTest {
                     while ((tarStream.getNextEntry()) != null) {
                         final var entry = tarStream.getCurrentEntry();
                         if (entry.isFile() && entry.getName().equals("data/nested/deep/level3.json")) {
-                            final CRC32 crc32 = new CRC32();
-                            crc32.update(tarStream.readAllBytes());
-                            assertEquals(LEVEL3_JSON_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+                            assertEquals(LEVEL3_JSON_CRC32, crc32(tarStream.readAllBytes()), CHECKSUM_MISMATCH);
                             return true;
                         }
                     }
@@ -182,9 +182,7 @@ class ApacheCommonCompressionArchiveParserTest {
                     while ((tarStream.getNextEntry()) != null) {
                         final var entry = tarStream.getCurrentEntry();
                         if (entry.isFile() && entry.getName().equals("file with spaces.txt")) {
-                            final CRC32 crc32 = new CRC32();
-                            crc32.update(tarStream.readAllBytes());
-                            assertEquals(SPACES_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+                            assertEquals(FILE_WITH_SPACES_CRC32, crc32(tarStream.readAllBytes()), CHECKSUM_MISMATCH);
                             return true;
                         }
                     }
@@ -257,10 +255,7 @@ class ApacheCommonCompressionArchiveParserTest {
                         if (entry.isFile() && entry.getName().equals("data/large_dummy.bin")) {
                             final byte[] buffer = tarStream.readAllBytes();
                             assertEquals(65536, buffer.length, "Large dummy file buffer length should be 65536");
-
-                            final CRC32 crc32 = new CRC32();
-                            crc32.update(buffer, 0, buffer.length);
-                            assertEquals(LARGE_DUMMY_BIN_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+                            assertEquals(LARGE_DUMMY_BIN_CRC32, crc32(buffer), CHECKSUM_MISMATCH);
                             return true;
                         }
                     }

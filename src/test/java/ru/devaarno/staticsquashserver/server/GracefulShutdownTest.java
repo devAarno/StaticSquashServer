@@ -26,6 +26,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -67,7 +68,7 @@ class GracefulShutdownTest {
     }
 
     @Test
-    void testShutdownWithPendingOperations() throws Exception {
+    void testShutdownWithPendingOperations() {
         final var startLatch = new CountDownLatch(1);
         final var doneLatch = new CountDownLatch(1);
         final var workStartedLatch = new CountDownLatch(1);
@@ -89,10 +90,10 @@ class GracefulShutdownTest {
         worker.start();
         startLatch.countDown();
         
-        workStartedLatch.await(1, TimeUnit.SECONDS);
+        assertDoesNotThrow(() -> workStartedLatch.await(1, TimeUnit.SECONDS));
         worker.interrupt();
 
-        final var finished = doneLatch.await(2, TimeUnit.SECONDS);
+        final var finished = assertDoesNotThrow(() -> doneLatch.await(2, TimeUnit.SECONDS));
         assertTrue(finished, "Latch should count down within timeout");
     }
 

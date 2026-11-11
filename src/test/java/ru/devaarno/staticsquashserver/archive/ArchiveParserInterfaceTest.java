@@ -26,7 +26,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 import java.io.FileNotFoundException;
 import java.nio.file.Path;
 import java.util.Objects;
-import java.util.zip.CRC32;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,6 +33,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertThrowsExactly;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.Crc32.CHECKSUM_MISMATCH;
+import static ru.devaarno.staticsquashserver.Crc32.FILE_WITH_SPACES_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.INDEX_HTML_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.LARGE_DUMMY_BIN_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.LEVEL3_JSON_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.crc32;
 import static ru.devaarno.staticsquashserver.archive.Common.FILE_SHOULD_BE_FOUND;
 import static ru.devaarno.staticsquashserver.archive.Common.readEntry;
 
@@ -49,14 +54,14 @@ class ArchiveParserInterfaceTest {
             () -> Path.of(Objects.requireNonNull(
                     ArchiveParserInterfaceTest.class.getResource("/test_archives/test.zip")
             ).toURI()),
-            "Test TAR.XZ archive URI should be resolved without exceptions"
+            "Test archive URI should be resolved without exceptions"
     );
 
     private static final Path TAR_GZ_ARCHIVE = assertDoesNotThrow(
             () -> Path.of(Objects.requireNonNull(
                     ArchiveParserInterfaceTest.class.getResource("/test_archives/test.tar.gz")
             ).toURI()),
-            "Test TAR.XZ archive URI should be resolved without exceptions"
+            "Test archive URI should be resolved without exceptions"
     );
 
     private static final Path TAR_XZ_ARCHIVE = assertDoesNotThrow(
@@ -65,12 +70,6 @@ class ArchiveParserInterfaceTest {
             ).toURI()),
             "Test TAR.XZ archive URI should be resolved without exceptions"
     );
-
-    private static final long INDEX_HTML_CRC32 = 3005742938L;
-    private static final long SPACES_TXT_CRC32 = 832580676L;
-    private static final long LARGE_DUMMY_BIN_CRC32 = 2694514304L;
-    private static final long LEVEL3_JSON_CRC32 = 4118783144L;
-    private static final String CHECKSUM_MISMATCH = "CRC32 checksum mismatch";
 
     @Test
     void testZipParserFormat() {
@@ -166,9 +165,7 @@ class ArchiveParserInterfaceTest {
         assertNotNull(bytes, "`index.html` bytes should not be null");
         assertTrue(bytes.length > 0, "`index.html` should have content");
 
-        final CRC32 crc32 = new CRC32();
-        crc32.update(bytes);
-        assertEquals(INDEX_HTML_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+        assertEquals(INDEX_HTML_CRC32, crc32(bytes), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest
@@ -185,9 +182,7 @@ class ArchiveParserInterfaceTest {
         assertNotNull(bytes, "`level3.json` bytes should not be null");
         assertTrue(bytes.length > 0, "`level3.json` should have content");
 
-        final CRC32 crc32 = new CRC32();
-        crc32.update(bytes);
-        assertEquals(LEVEL3_JSON_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+        assertEquals(LEVEL3_JSON_CRC32, crc32(bytes), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest
@@ -204,9 +199,7 @@ class ArchiveParserInterfaceTest {
         assertNotNull(bytes, "`file with spaces.txt` stream should not be null");
         assertTrue(bytes.length > 0, "`file with spaces.txt` should have content");
 
-        final CRC32 crc32 = new CRC32();
-        crc32.update(bytes);
-        assertEquals(SPACES_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+        assertEquals(FILE_WITH_SPACES_CRC32, crc32(bytes), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest
@@ -223,9 +216,7 @@ class ArchiveParserInterfaceTest {
         assertNotNull(bytes, "`large_dummy.bin` bytes should not be null");
         assertEquals(65536, bytes.length, "`large_dummy.bin` should be 65536 bytes");
 
-        final CRC32 crc32 = new CRC32();
-        crc32.update(bytes);
-        assertEquals(LARGE_DUMMY_BIN_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+        assertEquals(LARGE_DUMMY_BIN_CRC32, crc32(bytes), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest

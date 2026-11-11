@@ -24,7 +24,7 @@ import ru.devaarno.staticsquashserver.cli.CliConfig;
 import java.nio.file.Path;
 
 public final class CliConfigBuilder {
-    static public CliConfig build(final Path archivePath) {
+    public static CliConfig build(final Path archivePath) {
         try {
             return CliConfig.parse(new String[] {"-a", archivePath.toString()});
         } catch (Exception e) {

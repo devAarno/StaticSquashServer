@@ -26,7 +26,6 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -38,9 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CliConfigTest {
 
     @Test
-    void testDefaultPort(final @TempDir Path tempDir) throws IOException {
+    void testDefaultPort(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--archive", archiveFile.toString()};
         final var config = CliConfig.parse(args);
@@ -49,9 +48,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testCustomPort(final @TempDir Path tempDir) throws IOException {
+    void testCustomPort(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--port", "9090", "--archive", archiveFile.toString()};
         final var config = CliConfig.parse(args);
@@ -60,9 +59,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testShortPortOption(final @TempDir Path tempDir) throws IOException {
+    void testShortPortOption(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"-p", "8888", "-a", archiveFile.toString()};
         final var config = CliConfig.parse(args);
@@ -72,9 +71,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testArchivePath(final @TempDir Path tempDir) throws IOException {
+    void testArchivePath(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.tar.gz");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--archive", archiveFile.toString()};
         final var config = CliConfig.parse(args);
@@ -83,9 +82,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testMissingArchivePath(final @TempDir Path tempDir) throws IOException {
+    void testMissingArchivePath(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.zip");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--archive", archiveFile.toString()};
         final var config = CliConfig.parse(args);
@@ -122,10 +121,15 @@ class CliConfigTest {
 
     @Test
     @DisabledOnOs(OS.WINDOWS)
-    void testArchiveFileMustBeReadable(final @TempDir Path tempDir) throws IOException {
+    void testArchiveFileMustBeReadable(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.zip");
-        Files.createFile(archiveFile);
-        Files.setPosixFilePermissions(archiveFile, java.nio.file.attribute.PosixFilePermissions.fromString("---------"));
+        assertDoesNotThrow(
+                () -> {
+                    Files.createFile(archiveFile);
+                    Files.setPosixFilePermissions(archiveFile, java.nio.file.attribute.PosixFilePermissions.fromString("---------"));
+                }
+        );
+
 
         String[] args = {"--archive", archiveFile.toString()};
 
@@ -141,9 +145,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testPortOutOfRangeLow(final @TempDir Path tempDir) throws IOException {
+    void testPortOutOfRangeLow(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--port", "0", "--archive", archiveFile.toString()};
 
@@ -156,9 +160,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testPortOutOfRangeHigh(final @TempDir Path tempDir) throws IOException {
+    void testPortOutOfRangeHigh(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
         String[] args = {"--port", "65536", "--archive", archiveFile.toString()};
 
         final var exception = assertThrows(ParameterException.class, () -> CliConfig.parse(args),
@@ -170,9 +174,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testValidPortBoundaryMin(final @TempDir Path tempDir) throws IOException {
+    void testValidPortBoundaryMin(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--port", "1", "--archive", archiveFile.toString()};
 
@@ -181,9 +185,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testValidPortBoundaryMax(final @TempDir Path tempDir) throws IOException {
+    void testValidPortBoundaryMax(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--port", "65535", "--archive", archiveFile.toString()};
 
@@ -192,9 +196,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testSupportsTarGzArchive(final @TempDir Path tempDir) throws IOException {
+    void testSupportsTarGzArchive(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.tar.gz");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--archive", archiveFile.toString()};
 
@@ -206,9 +210,9 @@ class CliConfigTest {
     }
 
     @Test
-    void testSupportsXzArchive(final @TempDir Path tempDir) throws IOException {
+    void testSupportsXzArchive(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.tar.xz");
-        Files.createFile(archiveFile);
+        assertDoesNotThrow(() -> Files.createFile(archiveFile));
 
         String[] args = {"--archive", archiveFile.toString()};
 

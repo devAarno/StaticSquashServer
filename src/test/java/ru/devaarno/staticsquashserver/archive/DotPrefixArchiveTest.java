@@ -25,11 +25,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.nio.file.Path;
 import java.util.Objects;
-import java.util.zip.CRC32;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.Crc32.CHECKSUM_MISMATCH;
+import static ru.devaarno.staticsquashserver.Crc32.crc32;
 import static ru.devaarno.staticsquashserver.archive.Common.FILE_SHOULD_BE_FOUND;
 import static ru.devaarno.staticsquashserver.archive.Common.readEntry;
 
@@ -50,7 +51,6 @@ class DotPrefixArchiveTest {
 
     private static final long HELLO_TXT_CRC32 = 831927574L;
     private static final long WORLD_TXT_CRC32 = 3711459752L;
-    private static final String CHECKSUM_MISMATCH = "CRC32 checksum mismatch";
 
     @Test
     void testInitScanPreservesRawDotPrefixedPaths() {
@@ -85,23 +85,27 @@ class DotPrefixArchiveTest {
     void testForEachEntryByRawPath() {
         final var parser = ArchiveParserFactory.create(DOT_TEST_ARCHIVE);
 
-        final CRC32 crc32 = new CRC32();
-        crc32.update(
-                assertDoesNotThrow(
-                        () -> readEntry(parser, "./a/hello.txt"),
-                        FILE_SHOULD_BE_FOUND
-                )
+        assertEquals(
+                HELLO_TXT_CRC32,
+                crc32(
+                        assertDoesNotThrow(
+                                () -> readEntry(parser, "./a/hello.txt"),
+                                FILE_SHOULD_BE_FOUND
+                        )
+                ),
+                CHECKSUM_MISMATCH
         );
-        assertEquals(HELLO_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
 
-        crc32.reset();
-        crc32.update(
-                assertDoesNotThrow(
-                        () -> readEntry(parser, "./b/world.txt"),
-                        FILE_SHOULD_BE_FOUND
-                )
+        assertEquals(
+                WORLD_TXT_CRC32,
+                crc32(
+                        assertDoesNotThrow(
+                                () -> readEntry(parser, "./b/world.txt"),
+                                FILE_SHOULD_BE_FOUND
+                        )
+                ),
+                CHECKSUM_MISMATCH
         );
-        assertEquals(WORLD_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
     }
 
     @ParameterizedTest

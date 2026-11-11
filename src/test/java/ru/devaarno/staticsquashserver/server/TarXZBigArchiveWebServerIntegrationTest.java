@@ -30,11 +30,9 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import ru.devaarno.staticsquashserver.server.shared.CliConfigBuilder;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.stream.Stream;
-import java.util.zip.CRC32;
 
 import static io.helidon.http.HeaderNames.CONTENT_TYPE;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -42,11 +40,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static ru.devaarno.staticsquashserver.Crc32.crc32;
 
 @TestInstance(PER_CLASS)
 class TarXZBigArchiveWebServerIntegrationTest {
-
-    private static final int READ_PACK = 81920;
 
     @AutoClose("stop")
     private static ArchiveWebServer server;
@@ -82,24 +79,12 @@ class TarXZBigArchiveWebServerIntegrationTest {
 
     @ParameterizedTest(name = "Test big file: {0}")
     @MethodSource("bigFilesWithCrc32")
-    void testBigFileWithCrc32(final String path, final String contentType, final long expectedCrc32) throws IOException {
+    void testBigFileWithCrc32(final String path, final String contentType, final long expectedCrc32) {
         try (final Http1ClientResponse response = client.get(path).request()) {
             assertEquals(200, response.status().code(), MSG_RESPONSE_STATUS + " 200 for " + path);
             assertEquals(contentType, response.headers().first(CONTENT_TYPE).orElse(""), MSG_CONTENT_TYPE + " " + path);
             assertTrue(response.entity().hasEntity(), MSG_ENTITY_EXISTS + " " + path);
-            final CRC32 crc32 = new CRC32();
-            byte[] buffer = new byte[READ_PACK];
-            int readLength;
-            try (final var data = response.entity().inputStream()) {
-                while (true) {
-                    readLength = data.read(buffer);
-                    if (0 > readLength) {
-                        break;
-                    }
-                    crc32.update(buffer, 0, readLength);
-                }
-            }
-            assertEquals(expectedCrc32, crc32.getValue(), String.format(MSG_CRC32_MISMATCH, path));
+            assertEquals(expectedCrc32, crc32(response.entity().inputStream()), String.format(MSG_CRC32_MISMATCH, path));
         }
     }
 

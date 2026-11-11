@@ -40,7 +40,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.util.zip.CRC32;
 
 import static io.helidon.http.HeaderNames.CONTENT_TYPE;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -48,6 +47,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.Crc32.APP_JS_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.INDEX_HTML_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.REPORT_JSON_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.STYLE_CSS_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.crc32;
 
 /**
  * Unit tests for the interaction mechanics of {@link ContentProvider#scan()},
@@ -61,11 +65,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ContentProviderTest {
 
     private static final String ARCHIVE_RESOURCE = "/test_archives/test.zip";
-
-    private static final long INDEX_HTML_CRC32 = 3005742938L;
-    private static final long REPORT_JSON_CRC32 = 2840432823L;
-    private static final long STYLE_CSS_CRC32 = 791642431L;
-    private static final long APP_JS_CRC32 = 1244231727L;
 
     private static final String INDEX_HTML = "index.html";
     private static final String REPORT_JSON = "data/report.json";
@@ -176,7 +175,7 @@ class ContentProviderTest {
 
         assertTrue(result, "first request should be served");
 
-        assertDoesNotThrow(() -> Thread.sleep(50) , "A queue.take() parking has been failed");
+        assertDoesNotThrow(() -> Thread.sleep(50), "queue.take() parking should not fail");
 
         final var second = new FakeServerResponse();
         result = assertDoesNotThrow(
@@ -335,12 +334,6 @@ class ContentProviderTest {
 
     private static String contentTypeOf(final FakeServerResponse response) {
         return response.headers().first(CONTENT_TYPE).orElse("");
-    }
-
-    private static long crc32(final byte[] data) {
-        final CRC32 crc = new CRC32();
-        crc.update(data);
-        return crc.getValue();
     }
 
 }
