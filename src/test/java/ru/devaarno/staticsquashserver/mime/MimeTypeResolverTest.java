@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
 import static ru.devaarno.staticsquashserver.Messages.HTML_TYPE_SHOULD_BE_RESOLVED;
 import static ru.devaarno.staticsquashserver.Messages.IMAGE_TYPE_SHOULD_BE_RESOLVED;
 import static ru.devaarno.staticsquashserver.Messages.JAVASCRIPT_TYPE_SHOULD_BE_RESOLVED;
@@ -44,7 +44,7 @@ class MimeTypeResolverTest {
                         .of("index.html", "report.htm", "UPPERCASE.HTML")
                         .map(
                                 it ->
-                                        () -> assertEquals(
+                                        () -> assertEqualsStep(
                                                 MediaTypes.TEXT_HTML,
                                                 MimeTypeResolver.resolve(it),
                                                 HTML_TYPE_SHOULD_BE_RESOLVED + it
@@ -55,7 +55,7 @@ class MimeTypeResolverTest {
     
     @Test
     void testCssType() {
-        assertEquals(
+        assertEqualsStep(
                 MediaTypes.create("text/css"),
                 MimeTypeResolver.resolve("style.css"),
                 "CSS type should be resolved for style.css"
@@ -70,7 +70,7 @@ class MimeTypeResolverTest {
                         .of("app.js", "vendor.js")
                         .map(
                                 it ->
-                                        () -> assertEquals(
+                                        () -> assertEqualsStep(
                                                 textJavascript,
                                                 MimeTypeResolver.resolve(it),
                                                 JAVASCRIPT_TYPE_SHOULD_BE_RESOLVED + it
@@ -86,7 +86,7 @@ class MimeTypeResolverTest {
                         .of("data.json", "report.json")
                         .map(
                                 it ->
-                                        () -> assertEquals(
+                                        () -> assertEqualsStep(
                                                 MediaTypes.APPLICATION_JSON,
                                                 MimeTypeResolver.resolve(it),
                                                 JSON_TYPE_SHOULD_BE_RESOLVED + it
@@ -98,27 +98,27 @@ class MimeTypeResolverTest {
     @Test
     void testImageTypes() {
         assertAll(
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.create("image/png"),
                         MimeTypeResolver.resolve("logo.png"),
                         IMAGE_TYPE_SHOULD_BE_RESOLVED + "logo.png"
                 ),
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.create("image/jpeg"),
                         MimeTypeResolver.resolve("photo.jpg"),
                         IMAGE_TYPE_SHOULD_BE_RESOLVED + "photo.jpg"
                 ),
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.create("image/jpeg"),
                         MimeTypeResolver.resolve("image.jpeg"),
                         IMAGE_TYPE_SHOULD_BE_RESOLVED + "image.jpeg"
                 ),
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.create("image/gif"),
                         MimeTypeResolver.resolve("animation.gif"),
                         IMAGE_TYPE_SHOULD_BE_RESOLVED + "animation.gif"
                 ),
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.create("image/svg+xml"),
                         MimeTypeResolver.resolve("icon.svg"),
                         IMAGE_TYPE_SHOULD_BE_RESOLVED + "icon.svg"
@@ -133,7 +133,7 @@ class MimeTypeResolverTest {
                         .of("readme.txt", "data.txt")
                         .map(
                                 it ->
-                                        () -> assertEquals(
+                                        () -> assertEqualsStep(
                                                 MediaTypes.TEXT_PLAIN,
                                                 MimeTypeResolver.resolve(it),
                                                 TEXT_TYPE_SHOULD_BE_RESOLVED + it
@@ -144,7 +144,7 @@ class MimeTypeResolverTest {
     
     @Test
     void testXmlType() {
-        assertEquals(
+        assertEqualsStep(
                 MediaTypes.APPLICATION_XML,
                 MimeTypeResolver.resolve("config.xml"),
                 "XML type should be resolved for config.xml"
@@ -154,13 +154,13 @@ class MimeTypeResolverTest {
     @Test
     void testFavicon() {
         final var favicon = MimeTypeResolver.resolve("favicon.ico");
-        assertEquals("image/x-icon", favicon.text(), "Favicon type should be resolved");
+        assertEqualsStep("image/x-icon", favicon.text(), "Favicon type should be resolved");
     }
     
     @Test
     void testUnknownExtension() {
         final var type = MimeTypeResolver.resolve("file.unknown");
-        assertEquals(
+        assertEqualsStep(
                 MediaTypes.APPLICATION_OCTET_STREAM,
                 type,
                 "Unknown extension should resolve to octet-stream"
@@ -170,24 +170,24 @@ class MimeTypeResolverTest {
     @Test
     void testNoExtension() {
         var type = MimeTypeResolver.resolve(".hidden_file");
-        assertEquals(MediaTypes.APPLICATION_OCTET_STREAM, type,
+        assertEqualsStep(MediaTypes.APPLICATION_OCTET_STREAM, type,
                 "File without extension should resolve to octet-stream");
     }
     
     @Test
     void testCaseInsensitiveExtension() {
         assertAll(
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.TEXT_HTML,
                         MimeTypeResolver.resolve("file.HTML"),
                         HTML_TYPE_SHOULD_BE_RESOLVED + "file.HTML"
                 ),
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.TEXT_HTML,
                         MimeTypeResolver.resolve("file.Html"),
                         HTML_TYPE_SHOULD_BE_RESOLVED + "file.Html"
                 ),
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.APPLICATION_JSON,
                         MimeTypeResolver.resolve("data.JSON"),
                         JSON_TYPE_SHOULD_BE_RESOLVED + "data.JSON"
@@ -198,12 +198,12 @@ class MimeTypeResolverTest {
     @Test
     void testExtensionWithMultipleDots() {
         assertAll(
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.TEXT_HTML,
                         MimeTypeResolver.resolve("file.test.html"),
                         HTML_TYPE_SHOULD_BE_RESOLVED + "file.test.html"
                 ),
-                () -> assertEquals(
+                () -> assertEqualsStep(
                         MediaTypes.APPLICATION_JSON,
                         MimeTypeResolver.resolve("data.v1.json"),
                         JSON_TYPE_SHOULD_BE_RESOLVED + "data.v1.json"

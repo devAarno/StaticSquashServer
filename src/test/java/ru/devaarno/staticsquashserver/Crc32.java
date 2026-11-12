@@ -3,7 +3,7 @@ package ru.devaarno.staticsquashserver;
 import java.io.InputStream;
 import java.util.zip.CRC32;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
 
 public final class Crc32 {
 
@@ -32,7 +32,7 @@ public final class Crc32 {
     }
 
     public static long crc32(final InputStream inputStream) {
-        return assertDoesNotThrow(
+        return assertDoesNotThrowStep(
                 () -> {
                     final CRC32 crc32 = new CRC32();
                     byte[] buffer = new byte[READ_PACK];

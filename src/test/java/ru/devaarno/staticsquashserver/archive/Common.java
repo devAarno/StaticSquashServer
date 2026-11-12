@@ -7,7 +7,7 @@ import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
 
 final class Common {
 
@@ -27,7 +27,7 @@ final class Common {
                                 (final String name, final InputStream in) -> {
                                     if (name.equals(entryPath)) {
                                         isFound.set(true);
-                                        assertDoesNotThrow(
+                                        assertDoesNotThrowStep(
                                                 () -> in.transferTo(baos),
                                                 "A transfer should not raise an exception"
                                         );

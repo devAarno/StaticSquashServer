@@ -26,9 +26,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import java.nio.file.Path;
 import java.util.Objects;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
 import static ru.devaarno.staticsquashserver.Crc32.CHECKSUM_MISMATCH;
 import static ru.devaarno.staticsquashserver.Crc32.crc32;
 import static ru.devaarno.staticsquashserver.archive.Common.FILE_SHOULD_BE_FOUND;
@@ -42,7 +42,7 @@ import static ru.devaarno.staticsquashserver.archive.Common.readEntry;
  */
 class DotPrefixArchiveTest {
 
-    private static final Path DOT_TEST_ARCHIVE = assertDoesNotThrow(
+    private static final Path DOT_TEST_ARCHIVE = assertDoesNotThrowStep(
             () -> Path.of(Objects.requireNonNull(
                     DotPrefixArchiveTest.class.getResource("/test_archives/dot_test.tar.xz")
             ).toURI()),
@@ -61,10 +61,10 @@ class DotPrefixArchiveTest {
                 .map(ArchiveEntryInfo::path)
                 .toList();
 
-        assertEquals(3, entryPaths.size(), "Should have 3 files");
-        assertTrue(entryPaths.contains("./README.md"), "Raw path should keep the ./ prefix");
-        assertTrue(entryPaths.contains("./a/hello.txt"), "Raw path should keep the ./ prefix");
-        assertTrue(entryPaths.contains("./b/world.txt"), "Raw path should keep the ./ prefix");
+        assertEqualsStep(3, entryPaths.size(), "Should have 3 files");
+        assertTrueStep(entryPaths.contains("./README.md"), "Raw path should keep the ./ prefix");
+        assertTrueStep(entryPaths.contains("./a/hello.txt"), "Raw path should keep the ./ prefix");
+        assertTrueStep(entryPaths.contains("./b/world.txt"), "Raw path should keep the ./ prefix");
     }
 
     @Test
@@ -76,19 +76,19 @@ class DotPrefixArchiveTest {
                 .map(ArchiveEntryInfo::urlPath)
                 .toList();
 
-        assertTrue(urlPaths.contains("README.md"), "Canonical path should drop the ./ prefix");
-        assertTrue(urlPaths.contains("a/hello.txt"), "Canonical path should drop the ./ prefix");
-        assertTrue(urlPaths.contains("b/world.txt"), "Canonical path should drop the ./ prefix");
+        assertTrueStep(urlPaths.contains("README.md"), "Canonical path should drop the ./ prefix");
+        assertTrueStep(urlPaths.contains("a/hello.txt"), "Canonical path should drop the ./ prefix");
+        assertTrueStep(urlPaths.contains("b/world.txt"), "Canonical path should drop the ./ prefix");
     }
 
     @Test
     void testForEachEntryByRawPath() {
         final var parser = ArchiveParserFactory.create(DOT_TEST_ARCHIVE);
 
-        assertEquals(
+        assertEqualsStep(
                 HELLO_TXT_CRC32,
                 crc32(
-                        assertDoesNotThrow(
+                        assertDoesNotThrowStep(
                                 () -> readEntry(parser, "./a/hello.txt"),
                                 FILE_SHOULD_BE_FOUND
                         )
@@ -96,10 +96,10 @@ class DotPrefixArchiveTest {
                 CHECKSUM_MISMATCH
         );
 
-        assertEquals(
+        assertEqualsStep(
                 WORLD_TXT_CRC32,
                 crc32(
-                        assertDoesNotThrow(
+                        assertDoesNotThrowStep(
                                 () -> readEntry(parser, "./b/world.txt"),
                                 FILE_SHOULD_BE_FOUND
                         )
@@ -118,6 +118,6 @@ class DotPrefixArchiveTest {
             "./README.md, README.md"
     })
     void testCanonicalizeUrlPath(final String raw, final String expected) {
-        assertEquals(expected, ArchiveParser.canonicalizeUrlPath(raw), "Canonical path should match for " + raw);
+        assertEqualsStep(expected, ArchiveParser.canonicalizeUrlPath(raw), "Canonical path should match for " + raw);
     }
 }

@@ -27,9 +27,9 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertNotNullStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
 
 class ArchiveDescriptorTest {
 
@@ -41,10 +41,10 @@ class ArchiveDescriptorTest {
 
         final var descriptor = new ArchiveDescriptor(archivePath, ArchiveFormat.ZIP, entries);
 
-        assertEquals(archivePath, descriptor.archivePath(), "Archive path should match");
-        assertEquals(ArchiveFormat.ZIP, descriptor.format(), "Format should be ZIP");
-        assertEquals(1, descriptor.entries().size(), "Should have 1 entry");
-        assertEquals(entry, descriptor.entries().getFirst(), "First entry should match");
+        assertEqualsStep(archivePath, descriptor.archivePath(), "Archive path should match");
+        assertEqualsStep(ArchiveFormat.ZIP, descriptor.format(), "Format should be ZIP");
+        assertEqualsStep(1, descriptor.entries().size(), "Should have 1 entry");
+        assertEqualsStep(entry, descriptor.entries().getFirst(), "First entry should match");
     }
 
     @Test
@@ -52,13 +52,13 @@ class ArchiveDescriptorTest {
         final var archivePath = tempDir.resolve("empty.tar.gz");
         final var descriptor = new ArchiveDescriptor(archivePath, ArchiveFormat.TAR_GZ, List.of());
 
-        assertTrue(descriptor.entries().isEmpty(), "Entries should be empty");
+        assertTrueStep(descriptor.entries().isEmpty(), "Entries should be empty");
     }
 
     @Test
     void testArchiveFormatValues() {
-        assertNotNull(ArchiveFormat.ZIP, "ZIP format should not be null");
-        assertNotNull(ArchiveFormat.TAR_GZ, "TAR_GZ format should not be null");
-        assertNotNull(ArchiveFormat.TAR_XZ, "TAR_XZ format should not be null");
+        assertNotNullStep(ArchiveFormat.ZIP, "ZIP format should not be null");
+        assertNotNullStep(ArchiveFormat.TAR_GZ, "TAR_GZ format should not be null");
+        assertNotNullStep(ArchiveFormat.TAR_XZ, "TAR_XZ format should not be null");
     }
 }

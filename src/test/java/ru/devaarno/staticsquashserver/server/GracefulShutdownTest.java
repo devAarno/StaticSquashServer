@@ -26,9 +26,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertFalseStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
 
 /**
  * Tests for Stage 8: Graceful Shutdown.
@@ -44,11 +44,11 @@ class GracefulShutdownTest {
         
         server.start();
         final var port = server.port();
-        assertTrue(port > 0, "Port should be greater than 0");
-        assertTrue(server.isRunning(), "Server should be running after start");
+        assertTrueStep(port > 0, "Port should be greater than 0");
+        assertTrueStep(server.isRunning(), "Server should be running after start");
         
         server.stop();
-        assertFalse(server.isRunning(), "Server should not be running after stop");
+        assertFalseStep(server.isRunning(), "Server should not be running after stop");
     }
 
     @Test
@@ -60,11 +60,11 @@ class GracefulShutdownTest {
         server.start();
         server.stop();
         
-        assertFalse(server.isRunning(), "Server should not be running after first stop");
+        assertFalseStep(server.isRunning(), "Server should not be running after first stop");
         
         server.stop();
         
-        assertFalse(server.isRunning(), "Server should not be running after second stop");
+        assertFalseStep(server.isRunning(), "Server should not be running after second stop");
     }
 
     @Test
@@ -90,17 +90,17 @@ class GracefulShutdownTest {
         worker.start();
         startLatch.countDown();
         
-        assertDoesNotThrow(
+        assertDoesNotThrowStep(
                 () -> workStartedLatch.await(1, TimeUnit.SECONDS),
                 "Work started latch await should not throw"
         );
         worker.interrupt();
 
-        final var finished = assertDoesNotThrow(
+        final var finished = assertDoesNotThrowStep(
                 () -> doneLatch.await(2, TimeUnit.SECONDS),
                 "Done latch await should not throw"
         );
-        assertTrue(finished, "Latch should count down within timeout");
+        assertTrueStep(finished, "Latch should count down within timeout");
     }
 
     @Test
@@ -109,12 +109,12 @@ class GracefulShutdownTest {
                 .port(0)
                 .build();
         
-        assertFalse(server.isRunning(), "Server should not be running before start");
+        assertFalseStep(server.isRunning(), "Server should not be running before start");
         
         server.start();
-        assertTrue(server.isRunning(), "Server should be running after start");
+        assertTrueStep(server.isRunning(), "Server should be running after start");
         
         server.stop();
-        assertFalse(server.isRunning(), "Server should not be running after stop");
+        assertFalseStep(server.isRunning(), "Server should not be running after stop");
     }
 }

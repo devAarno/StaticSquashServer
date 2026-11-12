@@ -42,11 +42,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static io.helidon.http.HeaderNames.CONTENT_TYPE;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertFalseStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertNotNullStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
 import static ru.devaarno.staticsquashserver.Crc32.APP_JS_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.INDEX_HTML_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.REPORT_JSON_CRC32;
@@ -76,7 +76,7 @@ class ContentProviderTest {
 
     @BeforeEach
     void setUp() {
-        final Path archivePath = assertDoesNotThrow(
+        final Path archivePath = assertDoesNotThrowStep(
                 () -> Path.of(Objects.requireNonNull(
                         ContentProviderTest.class.getResource(ARCHIVE_RESOURCE),
                         "test archive resource must be present"
@@ -100,15 +100,15 @@ class ContentProviderTest {
         final var response = new FakeServerResponse();
         final CompletableFuture<Boolean> future = provider.fillOutput(null, response, entry(INDEX_HTML));
 
-        final var result = assertDoesNotThrow(
+        final var result = assertDoesNotThrowStep(
                 () -> future.get(5, TimeUnit.SECONDS),
                 "future should not fail with a timeout"
         );
 
-        assertTrue(result, "future should complete true for " + INDEX_HTML);
-        assertEquals(Status.OK_200.code(), response.status().code(), "status should be 200 for " + INDEX_HTML);
-        assertEquals(INDEX_HTML_CRC32, crc32(response.body()), "CRC mismatch for " + INDEX_HTML);
-        assertEquals(MediaTypes.TEXT_HTML.text(), contentTypeOf(response), "content type mismatch for " + INDEX_HTML);
+        assertTrueStep(result, "future should complete true for " + INDEX_HTML);
+        assertEqualsStep(Status.OK_200.code(), response.status().code(), "status should be 200 for " + INDEX_HTML);
+        assertEqualsStep(INDEX_HTML_CRC32, crc32(response.body()), "CRC mismatch for " + INDEX_HTML);
+        assertEqualsStep(MediaTypes.TEXT_HTML.text(), contentTypeOf(response), "content type mismatch for " + INDEX_HTML);
     }
 
     @Test
@@ -118,9 +118,9 @@ class ContentProviderTest {
 
         for (int i = 0; i < paths.size(); i++) {
             final String path = paths.get(i);
-            assertEquals(Status.OK_200.code(), responses.get(i).status().code(), "status should be 200 for " + path);
-            assertEquals(expectedCrc(path), crc32(responses.get(i).body()), "CRC mismatch for " + path);
-            assertEquals(expectedContentType(path), contentTypeOf(responses.get(i)), "content type mismatch for " + path);
+            assertEqualsStep(Status.OK_200.code(), responses.get(i).status().code(), "status should be 200 for " + path);
+            assertEqualsStep(expectedCrc(path), crc32(responses.get(i).body()), "CRC mismatch for " + path);
+            assertEqualsStep(expectedContentType(path), contentTypeOf(responses.get(i)), "content type mismatch for " + path);
         }
     }
 
@@ -137,14 +137,14 @@ class ContentProviderTest {
 
         for (int i = 0; i < duplicates; i++) {
             final var j = i;
-            final var result = assertDoesNotThrow(
+            final var result = assertDoesNotThrowStep(
                     () -> futures.get(j).get(5, TimeUnit.SECONDS),
                     "future should not fail with a timeout"
             );
 
-            assertTrue(result, "duplicate " + j + " future should complete true");
-            assertEquals(Status.OK_200.code(), responses.get(i).status().code(), "duplicate " + i + " status should be 200");
-            assertEquals(INDEX_HTML_CRC32, crc32(responses.get(i).body()), "duplicate " + i + " CRC mismatch");
+            assertTrueStep(result, "duplicate " + j + " future should complete true");
+            assertEqualsStep(Status.OK_200.code(), responses.get(i).status().code(), "duplicate " + i + " status should be 200");
+            assertEqualsStep(INDEX_HTML_CRC32, crc32(responses.get(i).body()), "duplicate " + i + " CRC mismatch");
         }
     }
 
@@ -154,13 +154,13 @@ class ContentProviderTest {
         final var response = new FakeServerResponse();
         final CompletableFuture<Boolean> future = provider.fillOutput(null, response, entry);
 
-        final var result = assertDoesNotThrow(
+        final var result = assertDoesNotThrowStep(
                 () -> future.get(5, TimeUnit.SECONDS),
                 "future should not fail with a timeout"
         );
 
-        assertTrue(result, "future should complete true on the error path");
-        assertEquals(Status.INTERNAL_SERVER_ERROR_500.code(), response.status().code(),
+        assertTrueStep(result, "future should complete true on the error path");
+        assertEqualsStep(Status.INTERNAL_SERVER_ERROR_500.code(), response.status().code(),
                 "status should be 500 for a file absent from the archive");
     }
 
@@ -168,23 +168,23 @@ class ContentProviderTest {
     void testWorkerWakesFromParkedState() {
         final var first = new FakeServerResponse();
 
-        var result = assertDoesNotThrow(
+        var result = assertDoesNotThrowStep(
                 () -> provider.fillOutput(null, first, entry(INDEX_HTML)).get(5, TimeUnit.SECONDS),
                 "future should not fail with a timeout"
         );
 
-        assertTrue(result, "first request should be served");
+        assertTrueStep(result, "first request should be served");
 
-        assertDoesNotThrow(() -> Thread.sleep(50), "queue.take() parking should not fail");
+        assertDoesNotThrowStep(() -> Thread.sleep(50), "queue.take() parking should not fail");
 
         final var second = new FakeServerResponse();
-        result = assertDoesNotThrow(
+        result = assertDoesNotThrowStep(
                 () -> provider.fillOutput(null, second, entry(REPORT_JSON)).get(5, TimeUnit.SECONDS),
                 "future should not fail with a timeout"
         );
-        assertTrue(result, "second request should wake the parked worker and be served");
-        assertEquals(Status.OK_200.code(), second.status().code(), "status should be 200 for the second request");
-        assertEquals(REPORT_JSON_CRC32, crc32(second.body()), "CRC mismatch for the second request");
+        assertTrueStep(result, "second request should wake the parked worker and be served");
+        assertEqualsStep(Status.OK_200.code(), second.status().code(), "status should be 200 for the second request");
+        assertEqualsStep(REPORT_JSON_CRC32, crc32(second.body()), "CRC mismatch for the second request");
     }
 
     @Test
@@ -194,13 +194,13 @@ class ContentProviderTest {
         final var response = new FakeServerResponse();
         final CompletableFuture<Boolean> future = provider.fillOutput(null, response, entry(INDEX_HTML));
 
-        final var result = assertDoesNotThrow(
+        final var result = assertDoesNotThrowStep(
                 () -> future.get(5, TimeUnit.SECONDS),
                 "future should not fail with a timeout"
         );
 
-        assertFalse(result, "future should complete false after stop");
-        assertEquals(Status.SERVICE_UNAVAILABLE_503.code(), response.status().code(),
+        assertFalseStep(result, "future should complete false after stop");
+        assertEqualsStep(Status.SERVICE_UNAVAILABLE_503.code(), response.status().code(),
                 "status should be 503 for a request after stop");
     }
 
@@ -208,25 +208,25 @@ class ContentProviderTest {
     void testStopPreventsNewRequestsAfterWorkerStarted() {
         final var first = new FakeServerResponse();
 
-        var result = assertDoesNotThrow(
+        var result = assertDoesNotThrowStep(
                 () -> provider.fillOutput(null, first, entry(INDEX_HTML)).get(5, TimeUnit.SECONDS),
                 "future should not fail with a timeout"
         );
 
-        assertTrue(result, "first request should be served before stop");
+        assertTrueStep(result, "first request should be served before stop");
 
         provider.stop();
 
         final var second = new FakeServerResponse();
         final CompletableFuture<Boolean> future = provider.fillOutput(null, second, entry(INDEX_HTML));
 
-        result = assertDoesNotThrow(
+        result = assertDoesNotThrowStep(
                 () -> future.get(5, TimeUnit.SECONDS),
                 "future should not fail with a timeout"
         );
 
-        assertFalse(result, "future should complete false for a request after stop");
-        assertEquals(Status.SERVICE_UNAVAILABLE_503.code(), second.status().code(),
+        assertFalseStep(result, "future should complete false for a request after stop");
+        assertEqualsStep(Status.SERVICE_UNAVAILABLE_503.code(), second.status().code(),
                 "status should be 503 for a request after stop");
     }
 
@@ -245,15 +245,15 @@ class ContentProviderTest {
 
         for (int i = 0; i < futures.size(); i++) {
             final var j = i;
-            final var result = assertDoesNotThrow(
+            final var result = assertDoesNotThrowStep(
                     () -> futures.get(j).get(5, TimeUnit.SECONDS),
                     "future should not fail with a timeout"
             );
 
-            assertTrue(result,
+            assertTrueStep(result,
                     "task " + i + " future should complete after stop");
             final int code = responses.get(i).status().code();
-            assertTrue(code == Status.OK_200.code() || code == Status.INTERNAL_SERVER_ERROR_500.code(),
+            assertTrueStep(code == Status.OK_200.code() || code == Status.INTERNAL_SERVER_ERROR_500.code(),
                     "task " + i + " status should be 200 (served) or 500 (failed), but was " + code);
         }
     }
@@ -265,9 +265,9 @@ class ContentProviderTest {
 
         for (int i = 0; i < paths.size(); i++) {
             final String path = paths.get(i);
-            assertEquals(Status.OK_200.code(), responses.get(i).status().code(), "status should be 200 for " + path);
-            assertEquals(expectedCrc(path), crc32(responses.get(i).body()), "CRC mismatch for " + path);
-            assertEquals(expectedContentType(path), contentTypeOf(responses.get(i)), "content type mismatch for " + path);
+            assertEqualsStep(Status.OK_200.code(), responses.get(i).status().code(), "status should be 200 for " + path);
+            assertEqualsStep(expectedCrc(path), crc32(responses.get(i).body()), "CRC mismatch for " + path);
+            assertEqualsStep(expectedContentType(path), contentTypeOf(responses.get(i)), "content type mismatch for " + path);
         }
     }
 
@@ -297,18 +297,18 @@ class ContentProviderTest {
         }
         for (int i = 0; i < futures.size(); i++) {
             final var j = i;
-            final var result = assertDoesNotThrow(
+            final var result = assertDoesNotThrowStep(
                     () -> futures.get(j).get(5, TimeUnit.SECONDS),
                     "future should not fail with a timeout"
             );
-            assertTrue(result, "future should complete true for " + paths.get(j));
+            assertTrueStep(result, "future should complete true for " + paths.get(j));
         }
         return responses;
     }
 
     private ArchiveEntryInfo entry(final String path) {
         final ArchiveEntryInfo info = entries.get(path);
-        assertNotNull(info, "entry should exist in the archive for " + path);
+        assertNotNullStep(info, "entry should exist in the archive for " + path);
         return info;
     }
 

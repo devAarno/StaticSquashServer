@@ -27,8 +27,8 @@ import io.helidon.webserver.testing.junit5.ServerTest;
 import io.helidon.webserver.testing.junit5.SetUpRoute;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
 
 @ServerTest
 class ArchiveWebServerTest {
@@ -54,27 +54,27 @@ class ArchiveWebServerTest {
     @Test
     void testExistingFile() {
         try (final Http1ClientResponse response = client.get("/test.txt").request()) {
-            assertEquals(200, response.status().code(), "Response status should be 200 for /test.txt");
+            assertEqualsStep(200, response.status().code(), "Response status should be 200 for /test.txt");
             String entity = response.entity().as(String.class);
-            assertEquals("Hello World", entity, "Content should match for /test.txt");
+            assertEqualsStep("Hello World", entity, "Content should match for /test.txt");
         }
     }
 
     @Test
     void testNestedFile() {
         try (final Http1ClientResponse response = client.get("/nested/file.json").request()) {
-            assertEquals(200, response.status().code(), "Response status should be 200 for /nested/file.json");
+            assertEqualsStep(200, response.status().code(), "Response status should be 200 for /nested/file.json");
             String entity = response.entity().as(String.class);
-            assertEquals("{\"key\":\"value\"}", entity, "Content should match for /nested/file.json");
+            assertEqualsStep("{\"key\":\"value\"}", entity, "Content should match for /nested/file.json");
         }
     }
 
     @Test
     void testNotFound() {
         try (final Http1ClientResponse response = client.get("/nonexistent.txt").request()) {
-            assertEquals(404, response.status().code(), "Response status should be 404 for /nonexistent.txt");
+            assertEqualsStep(404, response.status().code(), "Response status should be 404 for /nonexistent.txt");
             String entity = response.entity().as(String.class);
-            assertTrue(entity.contains("Not found"), "Content should contain 'Not found' for /nonexistent.txt");
+            assertTrueStep(entity.contains("Not found"), "Content should contain 'Not found' for /nonexistent.txt");
         }
     }
 }

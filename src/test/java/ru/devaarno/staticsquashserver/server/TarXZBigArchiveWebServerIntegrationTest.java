@@ -35,11 +35,11 @@ import java.util.Objects;
 import java.util.stream.Stream;
 
 import static io.helidon.http.HeaderNames.CONTENT_TYPE;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
 import static ru.devaarno.staticsquashserver.Crc32.crc32;
 
 @TestInstance(PER_CLASS)
@@ -49,7 +49,7 @@ class TarXZBigArchiveWebServerIntegrationTest {
     private static ArchiveWebServer server;
     private static Http1Client client;
 
-    private static final Path BIG_ARCHIVE = assertDoesNotThrow(
+    private static final Path BIG_ARCHIVE = assertDoesNotThrowStep(
             () -> Path.of(Objects.requireNonNull(
                     TarXZBigArchiveWebServerIntegrationTest.class.getResource("/test_archives/big.tar.xz")
             ).toURI()),
@@ -81,10 +81,10 @@ class TarXZBigArchiveWebServerIntegrationTest {
     @MethodSource("bigFilesWithCrc32")
     void testBigFileWithCrc32(final String path, final String contentType, final long expectedCrc32) {
         try (final Http1ClientResponse response = client.get(path).request()) {
-            assertEquals(200, response.status().code(), MSG_RESPONSE_STATUS + " 200 for " + path);
-            assertEquals(contentType, response.headers().first(CONTENT_TYPE).orElse(""), MSG_CONTENT_TYPE + " " + path);
-            assertTrue(response.entity().hasEntity(), MSG_ENTITY_EXISTS + " " + path);
-            assertEquals(expectedCrc32, crc32(response.entity().inputStream()), String.format(MSG_CRC32_MISMATCH, path));
+            assertEqualsStep(200, response.status().code(), MSG_RESPONSE_STATUS + " 200 for " + path);
+            assertEqualsStep(contentType, response.headers().first(CONTENT_TYPE).orElse(""), MSG_CONTENT_TYPE + " " + path);
+            assertTrueStep(response.entity().hasEntity(), MSG_ENTITY_EXISTS + " " + path);
+            assertEqualsStep(expectedCrc32, crc32(response.entity().inputStream()), String.format(MSG_CRC32_MISMATCH, path));
         }
     }
 
