@@ -90,10 +90,16 @@ class GracefulShutdownTest {
         worker.start();
         startLatch.countDown();
         
-        assertDoesNotThrow(() -> workStartedLatch.await(1, TimeUnit.SECONDS));
+        assertDoesNotThrow(
+                () -> workStartedLatch.await(1, TimeUnit.SECONDS),
+                "Work started latch await should not throw"
+        );
         worker.interrupt();
 
-        final var finished = assertDoesNotThrow(() -> doneLatch.await(2, TimeUnit.SECONDS));
+        final var finished = assertDoesNotThrow(
+                () -> doneLatch.await(2, TimeUnit.SECONDS),
+                "Done latch await should not throw"
+        );
         assertTrue(finished, "Latch should count down within timeout");
     }
 

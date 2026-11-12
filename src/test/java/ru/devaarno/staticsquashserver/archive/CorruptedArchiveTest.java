@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.Messages.ARCHIVE_PARSING_SHOULD_NOT_THROW;
+import static ru.devaarno.staticsquashserver.Messages.FILE_CREATION_SHOULD_NOT_THROW;
 
 /**
  * Tests for Stage 8: Corrupted Archive Handling.
@@ -43,7 +45,7 @@ class CorruptedArchiveTest {
     void testCorruptedZipArchive() {
         final var corruptedZip = tempDir.resolve("corrupted.zip");
 
-        assertDoesNotThrow(() -> Files.write(corruptedZip, new byte[]{0x50, 0x4B, 0x03, 0x04, (byte) 0xFF, (byte) 0xFF}));
+        assertDoesNotThrow(() -> Files.write(corruptedZip, new byte[]{0x50, 0x4B, 0x03, 0x04, (byte) 0xFF, (byte) 0xFF}), FILE_CREATION_SHOULD_NOT_THROW);
         
         final var parser = ArchiveParserFactory.create(corruptedZip);
         
@@ -62,7 +64,7 @@ class CorruptedArchiveTest {
     void testEmptyFileAsZip() {
         final var emptyFile = tempDir.resolve("empty.zip");
 
-        assertDoesNotThrow(() -> Files.write(emptyFile, new byte[]{}));
+        assertDoesNotThrow(() -> Files.write(emptyFile, new byte[]{}), FILE_CREATION_SHOULD_NOT_THROW);
 
         final var parser = ArchiveParserFactory.create(emptyFile);
 
@@ -81,7 +83,7 @@ class CorruptedArchiveTest {
             partialZip[i] = (byte) (i & 0xFF);
         }
 
-        assertDoesNotThrow(() -> Files.write(truncatedZip, partialZip));
+        assertDoesNotThrow(() -> Files.write(truncatedZip, partialZip), FILE_CREATION_SHOULD_NOT_THROW);
 
         final var parser = ArchiveParserFactory.create(truncatedZip);
 
@@ -96,7 +98,7 @@ class CorruptedArchiveTest {
     void testCorruptedTarGzArchive() {
         final var corruptedTarGz = tempDir.resolve("corrupted.tar.gz");
 
-        assertDoesNotThrow(() -> Files.write(corruptedTarGz, new byte[]{(byte) 0x1F, (byte) 0x8B, (byte) 0x08, (byte) 0xFF, (byte) 0xFF}));
+        assertDoesNotThrow(() -> Files.write(corruptedTarGz, new byte[]{(byte) 0x1F, (byte) 0x8B, (byte) 0x08, (byte) 0xFF, (byte) 0xFF}), FILE_CREATION_SHOULD_NOT_THROW);
 
         final var parser = ArchiveParserFactory.create(corruptedTarGz);
 
@@ -115,7 +117,7 @@ class CorruptedArchiveTest {
     void testCorruptedTarXzArchive() {
         final var corruptedTarXz = tempDir.resolve("corrupted.tar.xz");
 
-        assertDoesNotThrow(() -> Files.write(corruptedTarXz, new byte[]{(byte) 0xFD, (byte) 0x37, (byte) 0x7A, (byte) 0x58, (byte) 0x5A, (byte) 0x00, (byte) 0xFF}));
+        assertDoesNotThrow(() -> Files.write(corruptedTarXz, new byte[]{(byte) 0xFD, (byte) 0x37, (byte) 0x7A, (byte) 0x58, (byte) 0x5A, (byte) 0x00, (byte) 0xFF}), FILE_CREATION_SHOULD_NOT_THROW);
 
         final var parser = ArchiveParserFactory.create(corruptedTarXz);
 
@@ -154,7 +156,8 @@ class CorruptedArchiveTest {
                         zipOutputStream.write("Hello".getBytes());
                         zipOutputStream.closeEntry();
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         
         final var parser = ArchiveParserFactory.create(validZip);
@@ -176,7 +179,8 @@ class CorruptedArchiveTest {
                         zipOutputStream.putNextEntry(new java.util.zip.ZipEntry("dir2/"));
                         zipOutputStream.closeEntry();
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
 
         

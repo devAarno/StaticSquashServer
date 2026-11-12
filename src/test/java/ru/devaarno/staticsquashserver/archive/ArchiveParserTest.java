@@ -39,6 +39,7 @@ import static ru.devaarno.staticsquashserver.Crc32.FILE_WITH_SPACES_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.LARGE_DUMMY_BIN_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.LEVEL3_JSON_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.crc32;
+import static ru.devaarno.staticsquashserver.Messages.ARCHIVE_PARSING_SHOULD_NOT_THROW;
 
 /**
  * Unit tests for ArchiveParser implementations.
@@ -78,7 +79,8 @@ class ArchiveParserTest {
 
                         assertEquals(16, fileCount, "Should have 16 files");
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
 
@@ -96,7 +98,8 @@ class ArchiveParserTest {
                             assertEquals(LEVEL3_JSON_CRC32, crc32(is.readAllBytes()), CHECKSUM_MISMATCH);
                         }
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
 
@@ -113,7 +116,8 @@ class ArchiveParserTest {
                             assertEquals(0, is.readAllBytes().length, "Empty file content length should be 0");
                         }
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
 
@@ -129,7 +133,8 @@ class ArchiveParserTest {
                             assertEquals(FILE_WITH_SPACES_CRC32, crc32(is.readAllBytes()), CHECKSUM_MISMATCH);
                         }
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
 
@@ -141,7 +146,8 @@ class ArchiveParserTest {
                         final ZipArchiveEntry entry = zipFile.getEntry(".hidden_file");
                         assertNotNull(entry, "Hidden file should exist");
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
 
@@ -155,7 +161,8 @@ class ArchiveParserTest {
                         assertNull(zipFile.getEntry("uppercase.html"),
                                 "ZIP should be case-sensitive");
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
 
@@ -174,7 +181,8 @@ class ArchiveParserTest {
                             assertEquals(LARGE_DUMMY_BIN_CRC32, crc32(buffer), CHECKSUM_MISMATCH);
                         }
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
     
@@ -192,7 +200,8 @@ class ArchiveParserTest {
                             }
                         }
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
     
@@ -204,7 +213,8 @@ class ArchiveParserTest {
                         assertNotNull(zipFile.getEntry("allure-report/index.html"), "Allure index.html should exist");
                         assertNotNull(zipFile.getEntry("allure-report/widgets/summary.json"), "Allure summary.json should exist");
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
     }
 }

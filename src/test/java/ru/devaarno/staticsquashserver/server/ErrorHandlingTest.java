@@ -131,7 +131,7 @@ class ErrorHandlingTest {
         }
         
         for (final var thread : threads) {
-            assertDoesNotThrow(() -> thread.join(5000));
+            assertDoesNotThrow(() -> thread.join(5000), "Thread join should not throw");
         }
         
         assertTrue(errorCount[0] + successCount[0] > 0, "At least one request should succeed or error");

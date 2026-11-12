@@ -39,6 +39,10 @@ import static ru.devaarno.staticsquashserver.Crc32.INDEX_HTML_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.LARGE_DUMMY_BIN_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.LEVEL3_JSON_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.crc32;
+import static ru.devaarno.staticsquashserver.Messages.ENTRY_SHOULD_BE_PRESENT;
+import static ru.devaarno.staticsquashserver.Messages.FOR;
+import static ru.devaarno.staticsquashserver.Messages.MEDIA_TYPE_SHOULD_BE;
+import static ru.devaarno.staticsquashserver.Messages.PARSER_FORMAT_SHOULD_BE;
 import static ru.devaarno.staticsquashserver.archive.Common.FILE_SHOULD_BE_FOUND;
 import static ru.devaarno.staticsquashserver.archive.Common.readEntry;
 
@@ -74,19 +78,19 @@ class ArchiveParserInterfaceTest {
     @Test
     void testZipParserFormat() {
         final var parser = ArchiveParserFactory.create(ZIP_ARCHIVE);
-        assertEquals(ArchiveFormat.ZIP, parser.format());
+        assertEquals(ArchiveFormat.ZIP, parser.format(), PARSER_FORMAT_SHOULD_BE + "ZIP");
     }
 
     @Test
     void testTarGzParserFormat() {
         final var parser = ArchiveParserFactory.create(TAR_GZ_ARCHIVE);
-        assertEquals(ArchiveFormat.TAR_GZ, parser.format());
+        assertEquals(ArchiveFormat.TAR_GZ, parser.format(), PARSER_FORMAT_SHOULD_BE + "TAR_GZ");
     }
 
     @Test
     void testTarXzParserFormat() {
         final var parser = ArchiveParserFactory.create(TAR_XZ_ARCHIVE);
-        assertEquals(ArchiveFormat.TAR_XZ, parser.format());
+        assertEquals(ArchiveFormat.TAR_XZ, parser.format(), PARSER_FORMAT_SHOULD_BE + "TAR_XZ");
     }
 
     @ParameterizedTest
@@ -96,10 +100,13 @@ class ArchiveParserInterfaceTest {
         final var parser = ArchiveParserFactory.create(archive);
         final var descriptor = parser.initScan();
 
-        assertEquals(16, descriptor.entries().size(), 
-            "Should have 16 files in " + format + " archive");
-        assertEquals(format, descriptor.format());
-        assertEquals(archive, descriptor.archivePath());
+        assertEquals(
+                16,
+                descriptor.entries().size(),
+                "Should have 16 files in " + format + " archive"
+        );
+        assertEquals(format, descriptor.format(), "Descriptor format should match the archive format");
+        assertEquals(archive, descriptor.archivePath(), "Descriptor archive path should match the archive path");
     }
 
     @ParameterizedTest
@@ -243,37 +250,61 @@ class ArchiveParserInterfaceTest {
             .filter(e -> e.path().equals("index.html"))
             .findFirst()
             .orElseThrow();
-        assertEquals(io.helidon.common.media.type.MediaTypes.TEXT_HTML, htmlEntry.mediaType());
+        assertEquals(
+                io.helidon.common.media.type.MediaTypes.TEXT_HTML,
+                htmlEntry.mediaType(),
+                MEDIA_TYPE_SHOULD_BE + "text/html" + FOR + "index.html"
+        );
 
         final var cssEntry = descriptor.entries().stream()
             .filter(e -> e.path().equals("css/style.css"))
             .findFirst()
             .orElseThrow();
-        assertEquals(io.helidon.common.media.type.MediaTypes.create("text/css"), cssEntry.mediaType());
+        assertEquals(
+                io.helidon.common.media.type.MediaTypes.create("text/css"),
+                cssEntry.mediaType(),
+                MEDIA_TYPE_SHOULD_BE + "text/css" + FOR + "css/style.css"
+        );
 
         final var jsEntry = descriptor.entries().stream()
             .filter(e -> e.path().equals("js/app.js"))
             .findFirst()
             .orElseThrow();
-        assertEquals("text/javascript", jsEntry.mediaType().text());
+        assertEquals(
+                "text/javascript",
+                jsEntry.mediaType().text(),
+                MEDIA_TYPE_SHOULD_BE + "text/javascript" + FOR + "js/app.js"
+        );
 
         final var jsonEntry = descriptor.entries().stream()
             .filter(e -> e.path().equals("data/report.json"))
             .findFirst()
             .orElseThrow();
-        assertEquals(io.helidon.common.media.type.MediaTypes.APPLICATION_JSON, jsonEntry.mediaType());
+        assertEquals(
+                io.helidon.common.media.type.MediaTypes.APPLICATION_JSON,
+                jsonEntry.mediaType(),
+                MEDIA_TYPE_SHOULD_BE + "application/json" + FOR + "data/report.json"
+        );
 
         final var pngEntry = descriptor.entries().stream()
             .filter(e -> e.path().equals("images/logo.png"))
             .findFirst()
             .orElseThrow();
-        assertEquals(io.helidon.common.media.type.MediaTypes.create("image/png"), pngEntry.mediaType());
+        assertEquals(
+                io.helidon.common.media.type.MediaTypes.create("image/png"),
+                pngEntry.mediaType(),
+                MEDIA_TYPE_SHOULD_BE + "image/png" + FOR + "images/logo.png"
+        );
 
         final var svgEntry = descriptor.entries().stream()
             .filter(e -> e.path().equals("images/icons/small.svg"))
             .findFirst()
             .orElseThrow();
-        assertEquals(io.helidon.common.media.type.MediaTypes.create("image/svg+xml"), svgEntry.mediaType());
+        assertEquals(
+                io.helidon.common.media.type.MediaTypes.create("image/svg+xml"),
+                svgEntry.mediaType(),
+                MEDIA_TYPE_SHOULD_BE + "image/svg+xml" + FOR + "images/icons/small.svg"
+        );
     }
 
     @ParameterizedTest
@@ -287,15 +318,22 @@ class ArchiveParserInterfaceTest {
             .map(ArchiveEntryInfo::path)
             .toList();
 
-        assertTrue(entryPaths.contains("allure-report/index.html"));
-        assertTrue(entryPaths.contains("allure-report/widgets/summary.json"));
+        assertTrue(
+                entryPaths.contains("allure-report/index.html"),
+                "allure-report/index.html" + ENTRY_SHOULD_BE_PRESENT
+        );
+        assertTrue(
+                entryPaths.contains("allure-report/widgets/summary.json"),
+                "allure-report/widgets/summary.json" + ENTRY_SHOULD_BE_PRESENT
+        );
     }
 
     @Test
     void testInvalidArchiveFormatThrowsException() {
         final var invalidArchive = Path.of("src/test/resources/test_archives/invalid.xyz");
         assertThrows(IllegalArgumentException.class, () -> 
-            ArchiveParserFactory.create(invalidArchive)
+            ArchiveParserFactory.create(invalidArchive),
+            "Should throw IllegalArgumentException for invalid archive format"
         );
     }
 

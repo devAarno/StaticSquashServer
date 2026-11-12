@@ -33,13 +33,16 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.Messages.ARCHIVE_PATH_SHOULD_MATCH;
+import static ru.devaarno.staticsquashserver.Messages.FILE_CREATION_SHOULD_NOT_THROW;
+import static ru.devaarno.staticsquashserver.Messages.HELP_OUTPUT_SHOULD_CONTAIN;
 
 class CliConfigTest {
 
     @Test
     void testDefaultPort(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--archive", archiveFile.toString()};
         final var config = CliConfig.parse(args);
@@ -50,7 +53,7 @@ class CliConfigTest {
     @Test
     void testCustomPort(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--port", "9090", "--archive", archiveFile.toString()};
         final var config = CliConfig.parse(args);
@@ -61,35 +64,35 @@ class CliConfigTest {
     @Test
     void testShortPortOption(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"-p", "8888", "-a", archiveFile.toString()};
         final var config = CliConfig.parse(args);
 
         assertEquals(8888, config.getPort(), "Short port option should be 8888");
-        assertEquals(archiveFile, config.getArchivePath(), "Archive path should match");
+        assertEquals(archiveFile, config.getArchivePath(), ARCHIVE_PATH_SHOULD_MATCH);
     }
 
     @Test
     void testArchivePath(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.tar.gz");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--archive", archiveFile.toString()};
         final var config = CliConfig.parse(args);
 
-        assertEquals(archiveFile, config.getArchivePath(), "Archive path should match");
+        assertEquals(archiveFile, config.getArchivePath(), ARCHIVE_PATH_SHOULD_MATCH);
     }
 
     @Test
     void testMissingArchivePath(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.zip");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--archive", archiveFile.toString()};
         final var config = CliConfig.parse(args);
 
-        assertEquals(archiveFile, config.getArchivePath(), "Archive path should match");
+        assertEquals(archiveFile, config.getArchivePath(), ARCHIVE_PATH_SHOULD_MATCH);
     }
 
     @Test
@@ -101,7 +104,8 @@ class CliConfigTest {
                 () -> CliConfig.parse(args),
                 "Should throw ParameterException when archive path is missing"
         );
-        assertEquals("The following option is required: [-a | --archive]", exception.getMessage());
+        assertEquals("The following option is required: [-a | --archive]", exception.getMessage(),
+                "Required option message should match");
     }
 
     @Test
@@ -127,7 +131,8 @@ class CliConfigTest {
                 () -> {
                     Files.createFile(archiveFile);
                     Files.setPosixFilePermissions(archiveFile, java.nio.file.attribute.PosixFilePermissions.fromString("---------"));
-                }
+                },
+                "Archive file setup should not throw"
         );
 
 
@@ -147,7 +152,7 @@ class CliConfigTest {
     @Test
     void testPortOutOfRangeLow(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--port", "0", "--archive", archiveFile.toString()};
 
@@ -162,7 +167,7 @@ class CliConfigTest {
     @Test
     void testPortOutOfRangeHigh(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
         String[] args = {"--port", "65536", "--archive", archiveFile.toString()};
 
         final var exception = assertThrows(ParameterException.class, () -> CliConfig.parse(args),
@@ -176,7 +181,7 @@ class CliConfigTest {
     @Test
     void testValidPortBoundaryMin(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--port", "1", "--archive", archiveFile.toString()};
 
@@ -187,7 +192,7 @@ class CliConfigTest {
     @Test
     void testValidPortBoundaryMax(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("test.zip");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--port", "65535", "--archive", archiveFile.toString()};
 
@@ -198,7 +203,7 @@ class CliConfigTest {
     @Test
     void testSupportsTarGzArchive(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.tar.gz");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--archive", archiveFile.toString()};
 
@@ -212,7 +217,7 @@ class CliConfigTest {
     @Test
     void testSupportsXzArchive(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.tar.xz");
-        assertDoesNotThrow(() -> Files.createFile(archiveFile));
+        assertDoesNotThrow(() -> Files.createFile(archiveFile), FILE_CREATION_SHOULD_NOT_THROW);
 
         String[] args = {"--archive", archiveFile.toString()};
 
@@ -235,17 +240,18 @@ class CliConfigTest {
         jc.usage(sb);
 
         final var helpOutput = sb.toString();
-        assertTrue(helpOutput.contains("-p, --port"));
-        assertTrue(helpOutput.contains("* -a, --archive"));
-        assertTrue(helpOutput.contains("-h, --help"));
+        assertTrue(helpOutput.contains("-p, --port"), HELP_OUTPUT_SHOULD_CONTAIN + "-p, --port");
+        assertTrue(helpOutput.contains("* -a, --archive"), HELP_OUTPUT_SHOULD_CONTAIN + "* -a, --archive");
+        assertTrue(helpOutput.contains("-h, --help"), HELP_OUTPUT_SHOULD_CONTAIN + "-h, --help");
     }
 
     @Test
     void testUsageHelpCall() {
         // This test fills `reachability-metadata.json`
         final var config = assertDoesNotThrow(
-                () -> CliConfig.parse(new String[] {"-h"})
+                () -> CliConfig.parse(new String[] {"-h"}),
+                "Help parsing should not throw"
         );
-        assertTrue(config.isHelp());
+        assertTrue(config.isHelp(), "Config should be in help mode");
     }
 }

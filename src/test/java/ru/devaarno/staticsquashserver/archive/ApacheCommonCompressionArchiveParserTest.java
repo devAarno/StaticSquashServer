@@ -45,6 +45,7 @@ import static ru.devaarno.staticsquashserver.Crc32.FILE_WITH_SPACES_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.LARGE_DUMMY_BIN_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.LEVEL3_JSON_CRC32;
 import static ru.devaarno.staticsquashserver.Crc32.crc32;
+import static ru.devaarno.staticsquashserver.Messages.ARCHIVE_PARSING_SHOULD_NOT_THROW;
 
 /**
  * Unit tests for ArchiveParser implementations.
@@ -78,17 +79,20 @@ class ApacheCommonCompressionArchiveParserTest {
                         tarArchiveInputStream.close();
                         compressorInputStream.close();
                         fileStream.close();
-                    }
+                    },
+                    "Stream handler close should not throw"
             );
         }
     }
 
     static StreamHandler openTarGz() {
         final var fileStream = assertDoesNotThrow(
-                () -> Files.newInputStream(Path.of(TAR_GZ_FILE_URI))
+                () -> Files.newInputStream(Path.of(TAR_GZ_FILE_URI)),
+                "TAR.GZ file stream open should not throw"
         );
         final var compressorInputStream = assertDoesNotThrow(
-                () -> new GzipCompressorInputStream(fileStream)
+                () -> new GzipCompressorInputStream(fileStream),
+                "GZIP compressor stream open should not throw"
         );
         final var tarStream = new TarArchiveInputStream(compressorInputStream);
         return new StreamHandler(fileStream, compressorInputStream, tarStream);
@@ -96,10 +100,12 @@ class ApacheCommonCompressionArchiveParserTest {
 
     static StreamHandler openTarXz() {
         final var fileStream = assertDoesNotThrow(
-                () -> Files.newInputStream(Path.of(TAR_XZ_FILE_URI))
+                () -> Files.newInputStream(Path.of(TAR_XZ_FILE_URI)),
+                "TAR.XZ file stream open should not throw"
         );
         final var gzStream = assertDoesNotThrow(
-                () -> new XZCompressorInputStream(fileStream)
+                () -> new XZCompressorInputStream(fileStream),
+                "XZ compressor stream open should not throw"
         );
         final var tarStream = new TarArchiveInputStream(gzStream);
         return new StreamHandler(fileStream, gzStream, tarStream);
@@ -115,7 +121,7 @@ class ApacheCommonCompressionArchiveParserTest {
                         () -> assertDoesNotThrow(() -> {
                             tarGz.close();
                             tarXz.close();
-                        })
+                        }, "TAR stream close should not throw")
                 );
     }
 
@@ -125,7 +131,7 @@ class ApacheCommonCompressionArchiveParserTest {
         int fileCount = 0;
         TarArchiveEntry entry;
 
-        while ((entry = assertDoesNotThrow(tarStream::getNextEntry)) != null) {
+        while ((entry = assertDoesNotThrow(tarStream::getNextEntry, "Next TAR entry should be readable")) != null) {
 
             assertFalse(entry.getName().startsWith("/"),
                     "Entry name should not start with /: " + entry.getName());
@@ -151,7 +157,8 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertTrue(fileIsFound, "File should be found");
     }
@@ -169,7 +176,8 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertTrue(fileIsFound, "File should be found");
     }
@@ -187,7 +195,8 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertTrue(fileIsFound, "File should be found");
     }
@@ -204,7 +213,8 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertTrue(fileIsFound, "File should be found");
     }
@@ -236,7 +246,8 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return new Marks(capitalUpperCaseIsFound, indexIsFound, lowerUpperCaseIsFound);
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertAll(
                 () -> assertTrue(marks.capitalUpperCaseIsFound(), "UPPERCASE.HTML should be found"),
@@ -260,7 +271,8 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertTrue(fileIsFound, "File should be found");
     }
@@ -277,7 +289,8 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertTrue(fileIsFound, "Directory css/ should be found");
     }
@@ -304,7 +317,8 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return new AllureMarks(indexIsFound, summaryIsFound);
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertAll(
                 () -> assertTrue(marks.indexIsFound(), "allure-report/index.html should be found"),
