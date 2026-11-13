@@ -20,22 +20,26 @@
 package ru.devaarno.staticsquashserver.contentprovider;
 
 import io.helidon.http.HeaderNames;
+import io.helidon.http.Status;
 import io.helidon.webserver.http.ServerRequest;
 import io.helidon.webserver.http.ServerResponse;
 import ru.devaarno.staticsquashserver.archive.ArchiveDescriptor;
 import ru.devaarno.staticsquashserver.archive.ArchiveEntryInfo;
 import ru.devaarno.staticsquashserver.archive.ArchiveParser;
 import ru.devaarno.staticsquashserver.archive.ArchiveParserFactory;
+import ru.devaarno.staticsquashserver.server.HttpResponses;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -44,17 +48,19 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import static io.helidon.http.Status.INTERNAL_SERVER_ERROR_500;
-import static io.helidon.http.Status.SERVICE_UNAVAILABLE_503;
 
-public class ContentProvider {
+public final class ContentProvider {
 
     private static final Logger LOGGER = Logger.getLogger(ContentProvider.class.getName());
+    private static final int INTERNAL_MULTI_BUFFER = 16 * 1024;
 
     private final ArchiveParser archiveParser;
     private final ArchiveDescriptor archiveDescriptor;
     private final ArrayBlockingQueue<RequestResponseTask> queue = new ArrayBlockingQueue<>(2000);
     private final AtomicBoolean stopping = new AtomicBoolean(false);
     private final AtomicReference<Thread> scanThread = new AtomicReference<>();
+
+    private final ExecutorService fanOutExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     public ContentProvider(final Path archivePath) {
         this.archiveParser = ArchiveParserFactory.create(archivePath);
@@ -66,8 +72,7 @@ public class ContentProvider {
         final var ret = new CompletableFuture<Boolean>();
 
         if (stopping.get()) {
-            response.status(SERVICE_UNAVAILABLE_503);
-            response.send("Service temporarily unavailable.");
+            HttpResponses.serviceUnavailable(response);
             ret.complete(false);
             return ret;
         }
@@ -76,16 +81,15 @@ public class ContentProvider {
             if (queue.offer(new RequestResponseTask(request, response, archiveEntryInfo, ret), 1, TimeUnit.SECONDS)) {
                 ensureScanStarted();
             } else {
-                response.status(SERVICE_UNAVAILABLE_503);
-                response.send("Service temporarily unavailable.");
-                ret.complete(false);
                 LOGGER.log(Level.WARNING, "Server is overloaded.");
+                HttpResponses.serviceUnavailable(response);
+                ret.complete(false);
                 return ret;
             }
         } catch (final InterruptedException e) {
-            LOGGER.log(Level.SEVERE, "Interrupted", e);
-            response.status(SERVICE_UNAVAILABLE_503);
-            response.send("Service temporarily unavailable.");
+            Thread.currentThread().interrupt();
+            LOGGER.log(Level.SEVERE, "Interrupted while enqueueing request", e);
+            HttpResponses.serviceUnavailable(response);
             ret.complete(false);
             return ret;
         }
@@ -126,6 +130,8 @@ public class ContentProvider {
         final var queued = new ArrayList<RequestResponseTask>();
         queue.drainTo(queued);
         failAll(queued);
+
+        fanOutExecutor.close();
     }
 
     // This method works at a real system thread.
@@ -146,7 +152,7 @@ public class ContentProvider {
                 // Nothing to do: park on the queue until a task arrives or we are interrupted.
                 try {
                     plan.add(queue.take());
-                } catch (final InterruptedException e) {
+                } catch (final InterruptedException _) {
                     Thread.currentThread().interrupt();
                     break;
                 }
@@ -161,7 +167,7 @@ public class ContentProvider {
                             .toList();
                     if (matching.size() == 1) {
                         // Common case: stream the entry directly without buffering.
-                        serve(inputStream, matching.get(0));
+                        serve(inputStream, matching.getFirst());
                     } else if (matching.size() > 1) {
                         // Duplicate requests for the same entry share one archive stream, which can
                         // be consumed only once. Buffer it and fan out to every requester. This is a
@@ -184,11 +190,10 @@ public class ContentProvider {
             plan.removeIf(it -> it.isDone().isDone());
             tenured.retainAll(plan);
 
-            tenured.forEach(it -> {
-                // or 404 ?
-                it.response().status(INTERNAL_SERVER_ERROR_500);
-                it.isDone().complete(true);
-                LOGGER.log(Level.SEVERE, "Unable to complete task: {0}", it);
+            tenured.forEach((final RequestResponseTask it) -> {
+                // Entry was registered at startup but never produced by the archive scan.
+                fail(it, INTERNAL_SERVER_ERROR_500);
+                LOGGER.log(Level.SEVERE, "Unable to complete task: {0}", it.archiveEntryInfo().path());
             });
 
             // Drop the just-errored tasks from the plan so they are not carried over again.
@@ -200,65 +205,84 @@ public class ContentProvider {
         LOGGER.log(Level.INFO, "Archive scan loop has been finished.");
     }
 
-    private void serve(final InputStream inputStream, final RequestResponseTask item) {
-        item.response().headers().contentLength(item.archiveEntryInfo().size());
-        item.response().headers().set(HeaderNames.CONTENT_TYPE, item.archiveEntryInfo().mediaType().text());
+    private static void serve(final InputStream inputStream, final RequestResponseTask item) {
+        prepareHeaders(item);
         try {
             inputStream.transferTo(item.response().outputStream());
         } catch (final IOException e) {
-            item.response().status(INTERNAL_SERVER_ERROR_500);
-            LOGGER.log(Level.SEVERE, "Unable to transfer data.", e);
+            logTransferFailure(item, e);
+            return;
         }
         item.isDone().complete(true);
         LOGGER.log(Level.INFO, "Done: {0}", item.archiveEntryInfo().path());
     }
 
-    private void serve(final InputStream inputStream, final Iterable<RequestResponseTask> items) {
+    private void serve(final InputStream inputStream, final Collection<RequestResponseTask> items) {
 
         for (final var item : items) {
-            item.response().headers().contentLength(item.archiveEntryInfo().size());
-            item.response().headers().set(HeaderNames.CONTENT_TYPE, item.archiveEntryInfo().mediaType().text());
+            prepareHeaders(item);
         }
 
-        byte[] buffer = new byte[16 * 1024];
+        final var buffer = new byte[INTERNAL_MULTI_BUFFER];
         int bytesRead;
 
         try {
             while ((bytesRead = inputStream.read(buffer)) != -1) {
                 final byte[] dataChunk = Arrays.copyOf(buffer, bytesRead);
 
-                // Create and close the executor FOR EACH data chunk.
-                // When exiting this try-block, the code STOPS and waits for all threads.
-                try (final var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-                    for (final var item : items) {
-                        executor.submit(() -> {
-                            try {
-                                item.response().outputStream().write(dataChunk);
-                            } catch (final IOException e) {
-                                LOGGER.log(Level.SEVERE, "Write error: {0}", e.getMessage());
-                                // No actions ?
-                            }
-                        });
-                    }
-                }
+                // Fan out the chunk to every requester on a shared virtual-thread executor.
+                // The scan thread joins all writes of this chunk before reading the next one,
+                // preserving back-pressure and per-response chunk ordering.
+                CompletableFuture
+                        .allOf(
+                                items
+                                        .stream()
+                                        .map(item -> CompletableFuture.runAsync(() -> writeChunk(item, dataChunk), fanOutExecutor))
+                                        .toArray(CompletableFuture[]::new)
+                        )
+                        .join();
             }
         } catch (final IOException e) {
-            for (final var item : items) {
-                item.response().status(INTERNAL_SERVER_ERROR_500);
-            }
-            LOGGER.log(Level.SEVERE, "Unable to transfer data.", e);
+            LOGGER.log(Level.SEVERE, "Unable to read archive entry.", e);
         }
 
         for (final var item : items) {
-            item.isDone().complete(true);
+            if (!item.isDone().isDone()) {
+                item.isDone().complete(true);
+            }
             LOGGER.log(Level.INFO, "Done: {0}", item.archiveEntryInfo().path());
         }
     }
 
-    private void failAll(final Iterable<RequestResponseTask> tasks) {
+    private static void failAll(final Iterable<RequestResponseTask> tasks) {
         for (final var item : tasks) {
-            item.response().status(INTERNAL_SERVER_ERROR_500);
-            item.isDone().complete(true);
+            fail(item, INTERNAL_SERVER_ERROR_500);
+        }
+    }
+
+    private static void fail(final RequestResponseTask task, final Status status) {
+        task.response().status(status);
+        task.isDone().complete(true);
+    }
+
+    private static void prepareHeaders(final RequestResponseTask item) {
+        item.response().headers().contentLength(item.archiveEntryInfo().size());
+        item.response().headers().set(HeaderNames.CONTENT_TYPE, item.archiveEntryInfo().mediaType().text());
+    }
+
+    private static void logTransferFailure(final RequestResponseTask task, final Throwable t) {
+        LOGGER.log(Level.WARNING, t, () -> "Failed to stream " + task.archiveEntryInfo().path());
+        task.isDone().complete(true);
+    }
+
+    private static void writeChunk(final RequestResponseTask item, final byte[] dataChunk) {
+        // NOSONAR S2095: the stream is owned by Helidon's ServerResponse and is closed
+        // by the framework after the handler returns; closing it here would commit the
+        // response prematurely from the scan thread.
+        try {
+            item.response().outputStream().write(dataChunk);
+        } catch (final IOException e) {
+            logTransferFailure(item, e);
         }
     }
 }

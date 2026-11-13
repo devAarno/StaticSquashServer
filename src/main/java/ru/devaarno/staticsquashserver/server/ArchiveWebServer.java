@@ -79,7 +79,15 @@ public final class ArchiveWebServer {
             LOGGER.log(Level.INFO, "Request: {0}", entryInfo.path());
 
             // Blocking CompletableFuture::get() is OK here because a data sending is delegated to the ContentProvider
-            contentProvider.fillOutput(request, response, entryInfo).get(5, TimeUnit.MINUTES);
+            try {
+                contentProvider.fillOutput(request, response, entryInfo).get(5, TimeUnit.MINUTES);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                HttpResponses.sendError(response, Status.SERVICE_UNAVAILABLE_503, "Service temporarily unavailable.");
+            } catch (final java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                LOGGER.log(Level.SEVERE, "Failed to serve {0}", entryInfo.path());
+                HttpResponses.sendError(response, Status.INTERNAL_SERVER_ERROR_500, "Internal server error.");
+            }
         };
     }
 

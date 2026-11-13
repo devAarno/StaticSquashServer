@@ -79,7 +79,9 @@ public final class ZipArchiveParser implements ArchiveParser {
             final var entries = zipFile.getEntries();
             while (entries.hasMoreElements()) {
                 final var entry = entries.nextElement();
-                action.accept(entry.getName(), zipFile.getInputStream(entry));
+                try (final var inputStream = zipFile.getInputStream(entry)) {
+                    action.accept(entry.getName(), inputStream);
+                }
             }
         }
     }

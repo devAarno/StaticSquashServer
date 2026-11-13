@@ -53,5 +53,16 @@ public interface ArchiveParser {
         return normalized.equals(".") ? "" : normalized;
     }
 
+    /**
+     * Iterates over every archive entry, invoking {@code action} with the entry name and an
+     * open {@link InputStream} of its content.
+     *
+     * <p>The caller must <em>not</em> close the supplied stream: ownership stays with the
+     * parser, which closes it (via its internal try-with-resources) once iteration finishes.
+     * The stream is only valid for the duration of the {@code action} invocation.</p>
+     *
+     * @param action consumer receiving the entry name and its content stream
+     * @throws IOException if the archive cannot be read
+     */
     void forEachEntry(final BiConsumer<String, InputStream> action) throws IOException;
 }
