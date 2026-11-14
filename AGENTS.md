@@ -11,18 +11,38 @@ This document provides instructions for AI agents (including opencode, Qwen, Goo
 ### Tech Stack
 
 - **Java**: 25
-- **Framework**: Helidon SE 4.5.0
+- **Framework**: Helidon SE 4.5.6 (webserver, http-media, logging-jul)
 - **Archive Handling**: Apache Commons Compress 1.28.0
 - **CLI**: JCommander 3.0
 - **Compression Libraries**: commons-io 2.22.0, xz 1.12
-- **Build Tool**: Maven
-- **Target**: GraalVM Native Image support
+- **Build Tool**: Maven (shade plugin for fat JAR)
+- **Target**: GraalVM Native Image support (native-maven-plugin, musl static)
+
+### Test Stack
+
+- **JUnit**: 6.1.3 (junit-jupiter, junit-bom)
+- **Allure**: 3.1.1 (allure-junit-platform, allure-maven plugin)
+- **Mockito**: 5.24.0 (mockito-core, mockito-junit-jupiter) + byte-buddy-agent
+- **Helidon Testing**: helidon-webserver-testing-junit5, helidon-webclient
+- **Coverage/Quality**: JaCoCo 0.8.16, SonarQube scanner, slf4j-nop
 
 ### Supported Archive Formats
 
 - `.zip`
 - `.tar.gz` (`.tgz`)
 - `.tar.xz`
+
+---
+
+## Sources for Analysis
+
+When working on this project, consult the following sources (in priority order). They are the authoritative ground truth for how the application actually behaves today:
+
+1. **Git history** — `git log --oneline` reveals the evolution and intent behind each change (e.g. the single-scan-worker design, Allure step wrapping, CRC32 checksum assertions).
+2. **AI prompts** — `ai/*_prompt.txt` and `ai/00_task.txt`, `ai/arch_plan.md`, `ai/test_archive_design.md` document the original requirements and staged development plan.
+3. **Source code** — `src/main/java/**` is the current implementation; always read it before writing new code.
+4. **Dependencies** — Maven javadocs/sources (`mvn dependency:sources dependency:resolve -Dclassifier=javadoc`), **context7**, and official library docs.
+5. **Tests** — `src/test/java/**` and the fixed archives in `src/test/resources/test_archives/` define expected behaviour and are the reference for assertion style.
 
 ---
 
@@ -47,24 +67,59 @@ This document provides instructions for AI agents (including opencode, Qwen, Goo
 
 7. **No Pre-extraction**: Strictly forbidden to extract archives or individual files to disk.
 
+### Concurrency Model
+
+- The HTTP server runs on Helidon **virtual threads**.
+- Archive scanning runs on a **single persistent platform thread** (`scan-thread`). It is started exactly once via `ensureScanStarted()` (CAS-guarded) and must never be restarted or duplicated.
+- HTTP requests are delegated to the scan loop through an `ArrayBlockingQueue` of `RequestResponseTask`s; duplicate requests for the same entry share one buffered archive stream and fan out on a virtual-thread executor.
+- Tasks not served in one pass are carried over ("tenured") for one more full scan before being treated as an error (2 full scans total).
+- `stop()` sets a `stopping` flag, interrupts the scan thread, drains and fails queued tasks, and closes the fan-out executor.
+
 ### Architecture Constraints
 
 - ❌ No authorization
 - ❌ No encryption
 - ❌ No caching (at this stage)
 - ❌ No databases
-- ❌ No tests (separate task)
 
 ### HTTP Requirements
 
-- Set `Content-Type` header correctly based on file extension
+- Set `Content-Type` header correctly based on file extension (via `MimeTypeResolver`)
 - Return `404` for missing files
+- Return `503 Service Unavailable` when the server is overloaded or stopping
+- Return `500 Internal Server Error` for archive corruption / transfer failures
+- Centralize error responses through `HttpResponses` (status + headers must be set before the response is committed)
 - Stream file content directly from archive to Helidon response stream
 
 ### Logging
 
 - Minimal logging using built-in Helidon logging (java.util.logging)
-- No additional logging dependencies
+- No additional logging dependencies in production code (slf4j-nop is test-only)
+
+---
+
+## Testing & Allure Integration
+
+Tests are a first-class part of the project. They use **Allure** for reporting, and every assertion is wrapped as an Allure **step** via the shared `AllureWrapper` helper.
+
+### Test Infrastructure
+
+- `src/test/java/ru/devaarno/staticsquashserver/AllureWrapper.java` — wraps JUnit assertions (`assertEqualsStep`, `assertTrueStep`, `assertThrowsStep`, etc.) so each assertion becomes an Allure step and, for `assertEqualsStep`, attaches an `Expected:`/`Actual:` attachment.
+- `src/test/java/ru/devaarno/staticsquashserver/Messages.java` — centralizes frequently reused assertion messages as constants.
+- `src/test/java/ru/devaarno/staticsquashserver/Crc32.java` — CRC32 checksum helpers and expected checksums for the fixed test archives.
+- Fixed test archives live in `src/test/resources/test_archives/` (`test.zip`, `test.tar.gz`, `test.tar.xz`, `dot_test.tar.xz`, `big.tar.xz`).
+
+### Assertion Messages Must Convey Context
+
+Because each assertion becomes an Allure step whose **name is the assertion message**, the message is what a reader sees in the Allure report. Therefore:
+
+- A message must **not merely restate the obvious logic of the assert** (e.g. `"Expected value should equal actual value"` adds nothing).
+- It must **concisely convey context**: which file/entry/format/option is under test, and what outcome is expected.
+- Prefer parameterized messages that interpolate the subject — e.g. `HTML_TYPE_SHOULD_BE_RESOLVED + fileName` ("HTML type should be resolved for index.html"), or `MSG_RESPONSE_STATUS + " 200 for " + path`.
+- Reuse constants from `Messages.java` for frequently repeated phrasing; inline a short literal when the message is specific to one test.
+- Keep messages short, accurate, and in English.
+
+This directly improves how clearly each test's meaning is reflected in Allure reports.
 
 ---
 
@@ -77,13 +132,12 @@ This document provides instructions for AI agents (including opencode, Qwen, Goo
 ```bash
 # Use grep to find similar patterns
 grep -r "class.*Service" src/main/java
-grep -r "@GetMapping" src/main/java
 ```
 
 Prevent duplication of:
-- Spring Boot auto-configurations
 - Existing business logic
 - Library capabilities
+- Shared test helpers (`AllureWrapper`, `Messages`, `Crc32`)
 
 ### 2. Use context7 for Documentation
 
@@ -132,19 +186,49 @@ Use MCP servers for:
 
 ```
 src/main/java/ru/devaarno/staticsquashserver/
-├── Main.java                 # Application entry point
-├── ArchiveWebServer.java     # Core server logic
-├── ContentProvider.java      # Archive content access
-└── cli/
-    └── ServerConfig.java     # CLI configuration (JCommander)
+├── Main.java                      # Application entry point
+├── archive/
+│   ├── ArchiveParser.java         # Parser interface (initScan, forEachEntry, format)
+│   ├── AbstractTarArchiveParser.java
+│   ├── TarGzArchiveParser.java
+│   ├── TarXzArchiveParser.java
+│   ├── ZipArchiveParser.java
+│   ├── ArchiveParserFactory.java  # Format detection & parser selection
+│   ├── ArchiveDescriptor.java     # Immutable archive metadata (path, format, entries)
+│   ├── ArchiveEntryInfo.java      # record: path, size, mediaType, modificationTime
+│   └── ArchiveFormat.java         # enum: ZIP, TAR_GZ, TAR_XZ
+├── cli/
+│   ├── CliConfig.java             # CLI configuration (JCommander)
+│   ├── PortValidator.java
+│   └── ArchiveValidator.java
+├── contentprovider/
+│   ├── ContentProvider.java       # Queue + single scan worker + streaming
+│   └── RequestResponseTask.java
+├── mime/
+│   └── MimeTypeResolver.java      # Extension → MediaType (switch expression)
+└── server/
+    ├── ArchiveWebServer.java      # HTTP routes, request handling
+    └── HttpResponses.java         # Central error-response factory
+
+src/test/java/ru/devaarno/staticsquashserver/
+├── AllureWrapper.java             # Assertions wrapped as Allure steps
+├── Messages.java                  # Shared assertion messages
+├── Crc32.java                     # CRC32 helpers & expected checksums
+├── archive/                       # Parser, descriptor, corrupted & dot-prefix tests
+├── cli/CliConfigTest.java
+├── contentprovider/               # ContentProvider unit tests + FakeServerResponse
+├── mime/MimeTypeResolverTest.java
+└── server/                        # Integration, error-handling, shutdown tests
+    └── shared/CliConfigBuilder.java
 ```
 
 ### Key Components
 
-1. **Main**: Parses CLI arguments, initializes server
-2. **ArchiveWebServer**: Manages HTTP routes, request queuing, archive traversal
-3. **ContentProvider**: Stream-based file access from archives
-4. **ServerConfig**: CLI parameters (`--port`, `--archive`)
+1. **Main**: Parses CLI arguments, initializes server, installs shutdown hook.
+2. **ArchiveWebServer**: Registers a GET route per archive entry, delegates serving to `ContentProvider`, handles 404/500/503 via `HttpResponses`.
+3. **ContentProvider**: Owns the request queue and the single scan worker; streams entries directly from the archive without extraction.
+4. **CliConfig**: CLI parameters (`-p/--port`, `-a/--archive`).
+5. **MimeTypeResolver**: Maps file extensions to `MediaType` for correct `Content-Type`.
 
 ---
 
@@ -152,26 +236,29 @@ src/main/java/ru/devaarno/staticsquashserver/
 
 ```
 ┌─────────────┐
-│  GET /path  │
+│  GET /path  │   (Helidon virtual thread)
 └──────┬──────┘
        ▼
-┌─────────────────┐
-│ Request Queue   │ (merge duplicates)
-└──────┬──────────┘
+┌──────────────────────────┐
+│ ContentProvider.fillOutput│  enqueue RequestResponseTask
+│  → queue.offer(...)       │  → ensureScanStarted() (CAS, once)
+└──────┬───────────────────┘
        ▼
-┌─────────────────┐
-│ Scan Archive    │ (non-blocking)
-└──────┬──────────┘
+┌──────────────────────────┐
+│ Scan worker (platform    │  single persistent thread
+│ thread) drains queue     │  tenured tasks carried 1 extra pass
+└──────┬───────────────────┘
        ▼
-┌─────────────────┐
-│ File Found? ────┼─── No ──► 404
-│     Yes         │
-└──────┬──────────┘
+┌──────────────────────────┐
+│ Entry found? ──── No ───► 500 (after 2 scans) / 404 (unregistered)
+│     Yes                  │
+└──────┬───────────────────┘
        ▼
-┌─────────────────┐
-│ Stream Content  │ (no extraction)
-│ Set Content-Type│
-└─────────────────┘
+┌──────────────────────────┐
+│ Stream entry → response  │  no extraction; set Content-Type
+│ (fan-out on virtual      │  & Content-Length
+│  threads for duplicates) │
+└──────────────────────────┘
 ```
 
 ---
@@ -186,20 +273,27 @@ mvn clean package
 
 # Native Image
 mvn -P native-image clean package
+
+# Docker (BuildKit, multi-stage)
+docker build --rm --target native -t static-squash-server:latest .
+docker build --rm --target default -t static-squash-server:jvm .
 ```
 
 ### Run
 
 ```bash
 java -jar target/StaticSquashServer.jar --port 8080 --archive path/to/archive.tar.gz
+# short options also supported:
+java -jar target/StaticSquashServer.jar -p 8080 -a path/to/archive.zip
 ```
 
 ### CLI Parameters
 
-| Parameter | Default | Required | Description |
-|-----------|---------|----------|-------------|
-| `--port` | 8080 | No | Server port |
-| `--archive` | — | Yes | Path to archive file |
+| Parameter | Short | Default | Required | Description |
+|-----------|-------|---------|----------|-------------|
+| `--port` | `-p` | 8080 | No | Server port (validated 1–65535) |
+| `--archive` | `-a` | — | Yes | Path to archive file |
+| `--help` | `-h` | — | No | Show help |
 
 ---
 
@@ -209,14 +303,17 @@ java -jar target/StaticSquashServer.jar --port 8080 --archive path/to/archive.ta
 # Compile
 mvn compile
 
-# Run tests
+# Run tests (produces target/allure-results + JaCoCo coverage)
 mvn test
+
+# Generate Allure report
+mvn allure:report
 
 # Check for deprecated API usage
 mvn compiler:compile -X  # Enable debug to see warnings
 
-# Generate Allure report
-mvn allure:report
+# Static analysis
+mvn sonar:sonar
 ```
 
 ---
@@ -238,11 +335,16 @@ Use **Conventional Commits** with scopes:
 | `cli` | Command-line interface |
 | `contentprovider` | ContentProvider component |
 | `core` | Core project logic |
-| `doc` | Documentation |
-| `log` | Logging |
-| `native` | Native image, shading |
-| `server` | Web server, ArchiveWebServer |
 | `deps` | Dependencies, versions |
+| `doc` | Documentation |
+| `docker` | Dockerfile, container builds |
+| `github` | GitHub integration |
+| `log` | Logging |
+| `mime` | MIME type resolution |
+| `native` | Native image, shading |
+| `server` | Web server, ArchiveWebServer, HttpResponses |
+| `spell` | Typo fixes |
+| `test` | Tests (general) |
 
 ### Examples
 
@@ -250,6 +352,7 @@ Use **Conventional Commits** with scopes:
 feat(server): add request queue for duplicate merging
 fix(archive): handle corrupted ZIP gracefully
 refactor(contentprovider): use stream-based reading
+refactor(test): wrap assertions in Allure steps for report integration
 build(deps): upgrade commons-compress to 1.28.0
 ```
 
@@ -270,7 +373,7 @@ build(deps): upgrade commons-compress to 1.28.0
 
 ---
 
-*Last updated: 2026-07-04*
+*Last updated: 2026-11-14*
 
 <!-- CODEGRAPH_START -->
 ## CodeGraph

@@ -1,0 +1,5 @@
+# Copyright (C) 2026 Parkhomenko Stanislav
+# This work is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License.
+# To view a copy of this license, visit http://creativecommons.org
+
+Приложение продвинулось вперёд, но файл AGENTS.md не менялся уже очень давно. Необходимо проверить его актуальность и внести коррективы в копию AGENTS_new.md. Для анализа доступны история git, промпты из каталога ai, исходные коды приложения и его зависимостей, а также тесты (зафиксируй источники явно отдельным пунктом). Тестам удели особое внимание: недавно они перешли на обёртку src/test/java/ru/devaarno/staticsquashserver/AllureWrapper.java, благодаря чему в allure-отчётах появились шаги тестов. Необходимо в AGENTS_new.md отметить, что messages должны не просто постулировать очевидную логику assert'ов, но и лаконично передавать контекст. В итоге ожидается, что это поможет чётче отражать смысл теста в Allure-отчётах. force use context7, mcp, skills
