@@ -20,13 +20,17 @@
 package ru.devaarno.staticsquashserver.archive;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.FileNotFoundException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
 import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
 import static ru.devaarno.staticsquashserver.AllureWrapper.assertNotNullStep;
@@ -95,7 +99,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testInitScanReturnsCorrectFileCount(ArchiveFormat format) {
+    void testInitScanReturnsCorrectFileCount(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
         final var descriptor = parser.initScan();
@@ -111,7 +115,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testInitScanContainsAllExpectedFiles(ArchiveFormat format) {
+    void testInitScanContainsAllExpectedFiles(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
         final var descriptor = parser.initScan();
@@ -140,7 +144,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testInitScanEntrySizes(ArchiveFormat format) {
+    void testInitScanEntrySizes(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
         final var descriptor = parser.initScan();
@@ -160,7 +164,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testForEachEntryStreamsEntryContent(ArchiveFormat format) {
+    void testForEachEntryStreamsEntryContent(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
@@ -177,7 +181,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testForEachEntryDeepNested(ArchiveFormat format) {
+    void testForEachEntryDeepNested(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
@@ -194,7 +198,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testForEachEntryFileWithSpaces(ArchiveFormat format) {
+    void testForEachEntryFileWithSpaces(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
@@ -211,7 +215,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testForEachEntryLargeFile(ArchiveFormat format) {
+    void testForEachEntryLargeFile(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
@@ -226,9 +230,41 @@ class ArchiveParserInterfaceTest {
         assertEqualsStep(LARGE_DUMMY_BIN_CRC32, crc32(bytes), CHECKSUM_MISMATCH);
     }
 
+    @Test
+    void testTgzSynonym(final @TempDir Path tmp) {
+        final var archive = getArchivePath(ArchiveFormat.TAR_GZ);
+
+        final var newFileName = archive
+                .getFileName()
+                .toString()
+                .replaceFirst("(?i)\\.tar\\.gz$", ".tgz");
+
+        final var newPath = tmp.resolve(newFileName);
+
+
+        assertDoesNotThrowStep(
+                () -> Files.copy(archive, newPath, REPLACE_EXISTING, NOFOLLOW_LINKS),
+                "A test file preparation should not throw an exception"
+        );
+
+        final var parser = ArchiveParserFactory.create(newPath);
+
+        assertEqualsStep(ArchiveFormat.TAR_GZ, parser.format(), ".tgz is the same as .tar.gz");
+
+        final var bytes = assertDoesNotThrowStep(
+                () -> readEntry(parser, "data/large_dummy.bin"),
+                FILE_SHOULD_BE_FOUND
+        );
+
+        assertNotNullStep(bytes, "`large_dummy.bin` bytes should not be null");
+        assertEqualsStep(65536, bytes.length, "`large_dummy.bin` should be 65536 bytes");
+
+        assertEqualsStep(LARGE_DUMMY_BIN_CRC32, crc32(bytes), CHECKSUM_MISMATCH);
+    }
+
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testForEachEntryNotFound(ArchiveFormat format) {
+    void testForEachEntryNotFound(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
 
@@ -241,7 +277,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testMediaTypeDetection(ArchiveFormat format) {
+    void testMediaTypeDetection(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
         final var descriptor = parser.initScan();
@@ -309,7 +345,7 @@ class ArchiveParserInterfaceTest {
 
     @ParameterizedTest
     @EnumSource(ArchiveFormat.class)
-    void testAllureReportEntries(ArchiveFormat format) {
+    void testAllureReportEntries(final ArchiveFormat format) {
         final var archive = getArchivePath(format);
         final var parser = ArchiveParserFactory.create(archive);
         final var descriptor = parser.initScan();
@@ -338,7 +374,7 @@ class ArchiveParserInterfaceTest {
         );
     }
 
-    private Path getArchivePath(ArchiveFormat format) {
+    private Path getArchivePath(final ArchiveFormat format) {
         return switch (format) {
             case ZIP -> ZIP_ARCHIVE;
             case TAR_GZ -> TAR_GZ_ARCHIVE;
