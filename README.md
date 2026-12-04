@@ -27,7 +27,7 @@ Static Squash Server addresses this challenge by allowing you to browse and serv
 
 ### Standard JAR Build
 
-```bash
+```shell
 mvn clean package
 ```
 
@@ -35,15 +35,70 @@ Produces: `target/StaticSquashServer.jar`
 
 ### Native Image Build (GraalVM)
 
-```bash
+```shell
 mvn -P native-image clean package
 ```
 
 Produces: A native executable binary
 
+### Docker Build
+
+The `Dockerfile` uses a multi-stage build (BuildKit) with cache mounts for maximum
+artifact reuse, smaller layers, and faster rebuilds. Two runnable targets are produced:
+
+| Target | Base image | Contents |
+|--------|-----------|----------|
+| `default` | `distroless/java25:nonroot` | JVM runtime + shaded JAR |
+| `native` | `scratch` | Static native binary |
+
+Build the **native** image (recommended for production):
+
+```shell
+docker build --rm --target native -t static-squash-server:latest .
+```
+
+Build the **JVM** image:
+
+```shell
+docker build --rm --target default -t static-squash-server:jvm .
+```
+
+> Requires BuildKit (default in Docker 29+). The `# syntax=docker/dockerfile:1.7`
+> directive enables cache mounts (`RUN --mount=type=cache`) and `COPY --link`.
+
+#### Run (native)
+
+Mount your archive into the container and pass its in-container path via `-a`.
+Replace `<archive>` with the actual file name:
+
+```shell
+docker run -p 8080:8080 \
+  -v $(pwd)/<archive>:/archive/<archive> \
+  static-squash-server:latest -a /archive/<archive>
+```
+
+Example with `self.tar.xz`:
+
+```shell
+docker run -p 8080:8080 \
+  -v $(pwd)/self.tar.xz:/archive/self.tar.xz \
+  static-squash-server:latest -a /archive/self.tar.xz
+```
+
+#### Run (JVM)
+
+```shell
+docker run -p 8080:8080 \
+  -v $(pwd)/<archive>:/archive/<archive> \
+  static-squash-server:jvm -a /archive/<archive>
+```
+
+The archive is mounted into the container and passed via `-a`; the server listens on
+port `8080` (exposed and mapped to the host).
+
 ## Usage
 
-```bash
+```shell
 # Run with JAR
 java -jar target/StaticSquashServer.jar --port 8080 --archive path/to/archive.tar.gz
 
@@ -69,6 +124,7 @@ java -jar target/StaticSquashServer.jar --port 8080 --archive path/to/archive.ta
 This project was generated with assistance from neural networks:
 
 - **Primary generation**: [Qwen3.5-122B](https://huggingface.co/unsloth/Qwen3.5-122B-A10B-GGUF);
+- **Future generation**: [DeepSeek V4 Flash](https://huggingface.co/unsloth/DeepSeek-V4-Flash-0731); 
 - **Inference Engine**: [llama.cpp](https://github.com/ggml-org/llama.cpp);
 - **Orchestration Tool**: [opencode](https://github.com/anomalyco/opencode);
 - **Additional assistance**: Google AI Mode.
@@ -85,7 +141,7 @@ All prompts used during development are available in the `ai/` directory for tra
 
 ## Testing
 
-```bash
+```shell
 # Run tests
 mvn test
 
@@ -107,6 +163,7 @@ As this is a young project, the architecture may evolve. Please review the code 
 ## Acknowledgements
 
 - **Alibaba Cloud** — for developing and open-sourcing the Qwen series of large language models;
+- **DeepSeek** — for developing and open-sourcing the DeepSeek series of large language models;
 - **Unsloth Team** — for Unsloth Dynamic 2.0 Quants;
 - **Helidon Team** — for the excellent Java microservices framework;
 - **Apache Software Foundation** — for Commons Compress and other foundational libraries;
