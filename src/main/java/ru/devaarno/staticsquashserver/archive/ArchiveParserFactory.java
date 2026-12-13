@@ -33,7 +33,7 @@ public final class ArchiveParserFactory {
         if (name.endsWith(".zip")) {
             return new ZipArchiveParser(archivePath);
         }
-        if (name.endsWith(".tar.gz")) {
+        if (name.endsWith(".tar.gz") || name.endsWith(".tgz")) {
             return new TarGzArchiveParser(archivePath);
         }
         if (name.endsWith(".tar.xz")) {

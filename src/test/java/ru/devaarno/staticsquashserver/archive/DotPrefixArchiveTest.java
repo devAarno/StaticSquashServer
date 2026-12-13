@@ -23,14 +23,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
 import java.util.Objects;
-import java.util.zip.CRC32;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
+import static ru.devaarno.staticsquashserver.Crc32.CHECKSUM_MISMATCH;
+import static ru.devaarno.staticsquashserver.Crc32.crc32;
+import static ru.devaarno.staticsquashserver.archive.Common.FILE_SHOULD_BE_FOUND;
+import static ru.devaarno.staticsquashserver.archive.Common.readEntry;
 
 /**
  * Tests for archives whose entries carry a leading {@code ./} prefix, as produced by
@@ -40,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class DotPrefixArchiveTest {
 
-    private static final Path DOT_TEST_ARCHIVE = assertDoesNotThrow(
+    private static final Path DOT_TEST_ARCHIVE = assertDoesNotThrowStep(
             () -> Path.of(Objects.requireNonNull(
                     DotPrefixArchiveTest.class.getResource("/test_archives/dot_test.tar.xz")
             ).toURI()),
@@ -49,7 +51,6 @@ class DotPrefixArchiveTest {
 
     private static final long HELLO_TXT_CRC32 = 831927574L;
     private static final long WORLD_TXT_CRC32 = 3711459752L;
-    private static final String CHECKSUM_MISMATCH = "CRC32 checksum mismatch";
 
     @Test
     void testInitScanPreservesRawDotPrefixedPaths() {
@@ -60,10 +61,10 @@ class DotPrefixArchiveTest {
                 .map(ArchiveEntryInfo::path)
                 .toList();
 
-        assertEquals(3, entryPaths.size(), "Should have 3 files");
-        assertTrue(entryPaths.contains("./README.md"), "Raw path should keep the ./ prefix");
-        assertTrue(entryPaths.contains("./a/hello.txt"), "Raw path should keep the ./ prefix");
-        assertTrue(entryPaths.contains("./b/world.txt"), "Raw path should keep the ./ prefix");
+        assertEqualsStep(3, entryPaths.size(), "Should have 3 files");
+        assertTrueStep(entryPaths.contains("./README.md"), "Raw path should keep the ./ prefix");
+        assertTrueStep(entryPaths.contains("./a/hello.txt"), "Raw path should keep the ./ prefix");
+        assertTrueStep(entryPaths.contains("./b/world.txt"), "Raw path should keep the ./ prefix");
     }
 
     @Test
@@ -75,28 +76,36 @@ class DotPrefixArchiveTest {
                 .map(ArchiveEntryInfo::urlPath)
                 .toList();
 
-        assertTrue(urlPaths.contains("README.md"), "Canonical path should drop the ./ prefix");
-        assertTrue(urlPaths.contains("a/hello.txt"), "Canonical path should drop the ./ prefix");
-        assertTrue(urlPaths.contains("b/world.txt"), "Canonical path should drop the ./ prefix");
+        assertTrueStep(urlPaths.contains("README.md"), "Canonical path should drop the ./ prefix");
+        assertTrueStep(urlPaths.contains("a/hello.txt"), "Canonical path should drop the ./ prefix");
+        assertTrueStep(urlPaths.contains("b/world.txt"), "Canonical path should drop the ./ prefix");
     }
 
     @Test
-    void testFillOutputByRawPath() throws Exception {
+    void testForEachEntryByRawPath() {
         final var parser = ArchiveParserFactory.create(DOT_TEST_ARCHIVE);
 
-        try (final var byteArrayOutputStream = new ByteArrayOutputStream()) {
-            parser.fillOutput("./a/hello.txt", byteArrayOutputStream);
-            final CRC32 crc32 = new CRC32();
-            crc32.update(byteArrayOutputStream.toByteArray());
-            assertEquals(HELLO_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
-        }
+        assertEqualsStep(
+                HELLO_TXT_CRC32,
+                crc32(
+                        assertDoesNotThrowStep(
+                                () -> readEntry(parser, "./a/hello.txt"),
+                                FILE_SHOULD_BE_FOUND
+                        )
+                ),
+                CHECKSUM_MISMATCH
+        );
 
-        try (final var byteArrayOutputStream = new ByteArrayOutputStream()) {
-            parser.fillOutput("./b/world.txt", byteArrayOutputStream);
-            final CRC32 crc32 = new CRC32();
-            crc32.update(byteArrayOutputStream.toByteArray());
-            assertEquals(WORLD_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
-        }
+        assertEqualsStep(
+                WORLD_TXT_CRC32,
+                crc32(
+                        assertDoesNotThrowStep(
+                                () -> readEntry(parser, "./b/world.txt"),
+                                FILE_SHOULD_BE_FOUND
+                        )
+                ),
+                CHECKSUM_MISMATCH
+        );
     }
 
     @ParameterizedTest
@@ -109,6 +118,6 @@ class DotPrefixArchiveTest {
             "./README.md, README.md"
     })
     void testCanonicalizeUrlPath(final String raw, final String expected) {
-        assertEquals(expected, ArchiveParser.canonicalizeUrlPath(raw), "Canonical path should match for " + raw);
+        assertEqualsStep(expected, ArchiveParser.canonicalizeUrlPath(raw), "Canonical path should match for " + raw);
     }
 }

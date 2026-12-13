@@ -79,19 +79,15 @@ public final class ArchiveWebServer {
             LOGGER.log(Level.INFO, "Request: {0}", entryInfo.path());
 
             // Blocking CompletableFuture::get() is OK here because a data sending is delegated to the ContentProvider
-            contentProvider.fillOutput(request, response, entryInfo).get(5, TimeUnit.MINUTES);
-            /*try {
-                resp.headers().contentLength(entryInfo.size());
-                resp.headers().set(HeaderNames.CONTENT_TYPE, entryInfo.mediaType().text());
-                this.archiveParser.fillOutput(entryInfo.path(), resp.outputStream());
-            } catch (final FileNotFoundException e) {
-                resp.status(Status.NOT_FOUND_404);
-                resp.send("File not found: " + e.getMessage());
-            } catch (final IOException e) {
-                resp.status(Status.INTERNAL_SERVER_ERROR_500);
-                resp.send("Error: " + e.getMessage());
-            }*/
-
+            try {
+                contentProvider.fillOutput(request, response, entryInfo).get(5, TimeUnit.MINUTES);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                HttpResponses.sendError(response, Status.SERVICE_UNAVAILABLE_503, "Service temporarily unavailable.");
+            } catch (final java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+                LOGGER.log(Level.SEVERE, "Failed to serve {0}", entryInfo.path());
+                HttpResponses.sendError(response, Status.INTERNAL_SERVER_ERROR_500, "Internal server error.");
+            }
         };
     }
 
@@ -110,6 +106,7 @@ public final class ArchiveWebServer {
 
     public void stop() {
         LOGGER.info("Stopping server...");
+        contentProvider.stop();
         server.stop();
         shutdownLatch.countDown();
         LOGGER.info("Server stopped");

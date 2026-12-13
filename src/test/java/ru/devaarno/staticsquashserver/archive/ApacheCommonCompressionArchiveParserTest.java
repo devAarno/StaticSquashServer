@@ -28,20 +28,24 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.Closeable;
-import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.stream.Stream;
-import java.util.zip.CRC32;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertFalseStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
+import static ru.devaarno.staticsquashserver.Crc32.CHECKSUM_MISMATCH;
+import static ru.devaarno.staticsquashserver.Crc32.FILE_WITH_SPACES_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.LARGE_DUMMY_BIN_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.LEVEL3_JSON_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.crc32;
+import static ru.devaarno.staticsquashserver.Messages.ARCHIVE_PARSING_SHOULD_NOT_THROW;
 
 /**
  * Unit tests for ArchiveParser implementations.
@@ -49,24 +53,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ApacheCommonCompressionArchiveParserTest {
 
-    private static final URI TAR_GZ_FILE_URI = assertDoesNotThrow(
+    private static final URI TAR_GZ_FILE_URI = assertDoesNotThrowStep(
             () -> Objects.requireNonNull(
                     ApacheCommonCompressionArchiveParserTest.class.getResource("/test_archives/test.tar.gz")
             ).toURI(),
             "Test TAR.GZ archive URI should be resolved without exceptions"
     );
 
-    private static final URI TAR_XZ_FILE_URI = assertDoesNotThrow(
+    private static final URI TAR_XZ_FILE_URI = assertDoesNotThrowStep(
             () -> Objects.requireNonNull(
                     ApacheCommonCompressionArchiveParserTest.class.getResource("/test_archives/test.tar.xz")
             ).toURI(),
             "Test TAR.XZ archive URI should be resolved without exceptions"
     );
-
-    private static final long SPACES_TXT_CRC32 = 832580676L;
-    private static final long LARGE_DUMMY_BIN_CRC32 = 2694514304L;
-    private static final long LEVEL3_JSON_CRC32 = 4118783144L;
-    private static final String CHECKSUM_MISMATCH = "CRC32 checksum mismatch";
 
     record StreamHandler(
             InputStream fileStream,
@@ -74,30 +73,39 @@ class ApacheCommonCompressionArchiveParserTest {
             TarArchiveInputStream tarArchiveInputStream
     ) implements Closeable  {
         @Override
-        public void close() throws IOException {
-            tarArchiveInputStream.close();
-            compressorInputStream.close();
-            fileStream.close();
+        public void close() {
+            assertDoesNotThrowStep(
+                    () -> {
+                        tarArchiveInputStream.close();
+                        compressorInputStream.close();
+                        fileStream.close();
+                    },
+                    "Stream handler close should not throw"
+            );
         }
     }
 
     static StreamHandler openTarGz() {
-        final var fileStream = assertDoesNotThrow(
-                () -> Files.newInputStream(Path.of(TAR_GZ_FILE_URI))
+        final var fileStream = assertDoesNotThrowStep(
+                () -> Files.newInputStream(Path.of(TAR_GZ_FILE_URI)),
+                "TAR.GZ file stream open should not throw"
         );
-        final var compressorInputStream = assertDoesNotThrow(
-                () -> new GzipCompressorInputStream(fileStream)
+        final var compressorInputStream = assertDoesNotThrowStep(
+                () -> new GzipCompressorInputStream(fileStream),
+                "GZIP compressor stream open should not throw"
         );
         final var tarStream = new TarArchiveInputStream(compressorInputStream);
         return new StreamHandler(fileStream, compressorInputStream, tarStream);
     }
 
     static StreamHandler openTarXz() {
-        final var fileStream = assertDoesNotThrow(
-                () -> Files.newInputStream(Path.of(TAR_XZ_FILE_URI))
+        final var fileStream = assertDoesNotThrowStep(
+                () -> Files.newInputStream(Path.of(TAR_XZ_FILE_URI)),
+                "TAR.XZ file stream open should not throw"
         );
-        final var gzStream = assertDoesNotThrow(
-                () -> new XZCompressorInputStream(fileStream)
+        final var gzStream = assertDoesNotThrowStep(
+                () -> new XZCompressorInputStream(fileStream),
+                "XZ compressor stream open should not throw"
         );
         final var tarStream = new TarArchiveInputStream(gzStream);
         return new StreamHandler(fileStream, gzStream, tarStream);
@@ -110,10 +118,10 @@ class ApacheCommonCompressionArchiveParserTest {
                 .of(tarGz, tarXz)
                 .map(StreamHandler::tarArchiveInputStream)
                 .onClose(
-                        () -> assertDoesNotThrow(() -> {
+                        () -> assertDoesNotThrowStep(() -> {
                             tarGz.close();
                             tarXz.close();
-                        })
+                        }, "TAR stream close should not throw")
                 );
     }
 
@@ -123,9 +131,9 @@ class ApacheCommonCompressionArchiveParserTest {
         int fileCount = 0;
         TarArchiveEntry entry;
 
-        while ((entry = assertDoesNotThrow(tarStream::getNextEntry)) != null) {
+        while ((entry = assertDoesNotThrowStep(tarStream::getNextEntry, "Next TAR entry should be readable")) != null) {
 
-            assertFalse(entry.getName().startsWith("/"),
+            assertFalseStep(entry.getName().startsWith("/"),
                     "Entry name should not start with /: " + entry.getName());
 
             if (!entry.isDirectory()) {
@@ -133,71 +141,70 @@ class ApacheCommonCompressionArchiveParserTest {
             }
         }
 
-        assertEquals(16, fileCount, "Should have 16 files");
+        assertEqualsStep(16, fileCount, "Should have 16 files");
     }
 
     @ParameterizedTest
     @MethodSource("openedTars")
     void testDeepNesting(final TarArchiveInputStream tarStream) {
-        final var fileIsFound = assertDoesNotThrow(
+        final var fileIsFound = assertDoesNotThrowStep(
                 () -> {
                     while ((tarStream.getNextEntry()) != null) {
                         final var entry = tarStream.getCurrentEntry();
                         if (entry.isFile() && entry.getName().equals("data/nested/deep/level3.json")) {
-                            final CRC32 crc32 = new CRC32();
-                            crc32.update(tarStream.readAllBytes());
-                            assertEquals(LEVEL3_JSON_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+                            assertEqualsStep(LEVEL3_JSON_CRC32, crc32(tarStream.readAllBytes()), CHECKSUM_MISMATCH);
                             return true;
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
-        assertTrue(fileIsFound, "File should be found");
+        assertTrueStep(fileIsFound, "File should be found");
     }
 
     @ParameterizedTest
     @MethodSource("openedTars")
     void testEmptyFile(final TarArchiveInputStream tarStream) {
-        final var fileIsFound = assertDoesNotThrow(
+        final var fileIsFound = assertDoesNotThrowStep(
                 () -> {
                     while ((tarStream.getNextEntry()) != null) {
                         final var entry = tarStream.getCurrentEntry();
                         if (entry.isFile() && entry.getName().equals("empty_file.txt")) {
-                            assertEquals(0, tarStream.readAllBytes().length, "Empty file content length should be 0");
+                            assertEqualsStep(0, tarStream.readAllBytes().length, "Empty file content length should be 0");
                             return true;
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
-        assertTrue(fileIsFound, "File should be found");
+        assertTrueStep(fileIsFound, "File should be found");
     }
 
     @ParameterizedTest
     @MethodSource("openedTars")
     void testFileWithSpaces(final TarArchiveInputStream tarStream) {
-        final var fileIsFound = assertDoesNotThrow(
+        final var fileIsFound = assertDoesNotThrowStep(
                 () -> {
                     while ((tarStream.getNextEntry()) != null) {
                         final var entry = tarStream.getCurrentEntry();
                         if (entry.isFile() && entry.getName().equals("file with spaces.txt")) {
-                            final CRC32 crc32 = new CRC32();
-                            crc32.update(tarStream.readAllBytes());
-                            assertEquals(SPACES_TXT_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+                            assertEqualsStep(FILE_WITH_SPACES_CRC32, crc32(tarStream.readAllBytes()), CHECKSUM_MISMATCH);
                             return true;
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
-        assertTrue(fileIsFound, "File should be found");
+        assertTrueStep(fileIsFound, "File should be found");
     }
 
     @ParameterizedTest
     @MethodSource("openedTars")
     void testHiddenFile(final TarArchiveInputStream tarStream) {
-        final var fileIsFound = assertDoesNotThrow(
+        final var fileIsFound = assertDoesNotThrowStep(
                 () -> {
                     while ((tarStream.getNextEntry()) != null) {
                         final var entry = tarStream.getCurrentEntry();
@@ -206,9 +213,10 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
-        assertTrue(fileIsFound, "File should be found");
+        assertTrueStep(fileIsFound, "File should be found");
     }
 
     private record Marks(
@@ -220,7 +228,7 @@ class ApacheCommonCompressionArchiveParserTest {
     @ParameterizedTest
     @MethodSource("openedTars")
     void testCaseSensitivity(final TarArchiveInputStream tarStream) {
-        final var marks = assertDoesNotThrow(
+        final var marks = assertDoesNotThrowStep(
                 () -> {
                     boolean capitalUpperCaseIsFound = false;
                     boolean indexIsFound = false;
@@ -238,42 +246,41 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return new Marks(capitalUpperCaseIsFound, indexIsFound, lowerUpperCaseIsFound);
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertAll(
-                () -> assertTrue(marks.capitalUpperCaseIsFound(), "UPPERCASE.HTML should be found"),
-                () -> assertTrue(marks.indexIsFound(), "index.html should be found"),
-                () -> assertFalse(marks.lowerUpperCaseIsFound(), "uppercase.html should be found")
+                () -> assertTrueStep(marks.capitalUpperCaseIsFound(), "UPPERCASE.HTML should be found"),
+                () -> assertTrueStep(marks.indexIsFound(), "index.html should be found"),
+                () -> assertFalseStep(marks.lowerUpperCaseIsFound(), "uppercase.html should be found")
         );
     }
 
     @ParameterizedTest
     @MethodSource("openedTars")
     void testLargeFileStreaming(final TarArchiveInputStream tarStream) {
-        final var fileIsFound = assertDoesNotThrow(
+        final var fileIsFound = assertDoesNotThrowStep(
                 () -> {
                     while ((tarStream.getNextEntry()) != null) {
                         final var entry = tarStream.getCurrentEntry();
                         if (entry.isFile() && entry.getName().equals("data/large_dummy.bin")) {
                             final byte[] buffer = tarStream.readAllBytes();
-                            assertEquals(65536, buffer.length, "Large dummy file buffer length should be 65536");
-
-                            final CRC32 crc32 = new CRC32();
-                            crc32.update(buffer, 0, buffer.length);
-                            assertEquals(LARGE_DUMMY_BIN_CRC32, crc32.getValue(), CHECKSUM_MISMATCH);
+                            assertEqualsStep(65536, buffer.length, "Large dummy file buffer length should be 65536");
+                            assertEqualsStep(LARGE_DUMMY_BIN_CRC32, crc32(buffer), CHECKSUM_MISMATCH);
                             return true;
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
-        assertTrue(fileIsFound, "File should be found");
+        assertTrueStep(fileIsFound, "File should be found");
     }
 
     @ParameterizedTest
     @MethodSource("openedTars")
     void testDirectoryEntriesSkipped(final TarArchiveInputStream tarStream) {
-        final var fileIsFound = assertDoesNotThrow(
+        final var fileIsFound = assertDoesNotThrowStep(
                 () -> {
                     while ((tarStream.getNextEntry()) != null) {
                         final var entry = tarStream.getCurrentEntry();
@@ -282,9 +289,10 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return false;
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
-        assertTrue(fileIsFound, "Directory css/ should be found");
+        assertTrueStep(fileIsFound, "Directory css/ should be found");
     }
 
     private record AllureMarks(
@@ -295,7 +303,7 @@ class ApacheCommonCompressionArchiveParserTest {
     @ParameterizedTest
     @MethodSource("openedTars")
     void testAllureReportStructure(final TarArchiveInputStream tarStream) {
-        final var marks = assertDoesNotThrow(
+        final var marks = assertDoesNotThrowStep(
                 () -> {
                     boolean indexIsFound = false;
                     boolean summaryIsFound = false;
@@ -309,11 +317,12 @@ class ApacheCommonCompressionArchiveParserTest {
                         }
                     }
                     return new AllureMarks(indexIsFound, summaryIsFound);
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         assertAll(
-                () -> assertTrue(marks.indexIsFound(), "allure-report/index.html should be found"),
-                () -> assertTrue(marks.summaryIsFound(), "allure-report/widgets/summary.json should be found")
+                () -> assertTrueStep(marks.indexIsFound(), "allure-report/index.html should be found"),
+                () -> assertTrueStep(marks.summaryIsFound(), "allure-report/widgets/summary.json should be found")
         );
     }
 }

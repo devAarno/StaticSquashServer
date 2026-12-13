@@ -25,10 +25,12 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertThrowsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
+import static ru.devaarno.staticsquashserver.Messages.ARCHIVE_PARSING_SHOULD_NOT_THROW;
+import static ru.devaarno.staticsquashserver.Messages.FILE_CREATION_SHOULD_NOT_THROW;
 
 /**
  * Tests for Stage 8: Corrupted Archive Handling.
@@ -43,16 +45,16 @@ class CorruptedArchiveTest {
     void testCorruptedZipArchive() {
         final var corruptedZip = tempDir.resolve("corrupted.zip");
 
-        assertDoesNotThrow(() -> Files.write(corruptedZip, new byte[]{0x50, 0x4B, 0x03, 0x04, (byte) 0xFF, (byte) 0xFF}));
+        assertDoesNotThrowStep(() -> Files.write(corruptedZip, new byte[]{0x50, 0x4B, 0x03, 0x04, (byte) 0xFF, (byte) 0xFF}), FILE_CREATION_SHOULD_NOT_THROW);
         
         final var parser = ArchiveParserFactory.create(corruptedZip);
         
-        final var exception = assertThrows(
+        final var exception = assertThrowsStep(
                 RuntimeException.class,
                 parser::initScan,
                 "Should throw RuntimeException for corrupted ZIP"
         );
-        assertTrue(
+        assertTrueStep(
                 exception.getMessage().contains("Failed to parse"),
                 "Exception message should contain 'Failed to parse' for corrupted ZIP"
         );
@@ -62,11 +64,11 @@ class CorruptedArchiveTest {
     void testEmptyFileAsZip() {
         final var emptyFile = tempDir.resolve("empty.zip");
 
-        assertDoesNotThrow(() -> Files.write(emptyFile, new byte[]{}));
+        assertDoesNotThrowStep(() -> Files.write(emptyFile, new byte[]{}), FILE_CREATION_SHOULD_NOT_THROW);
 
         final var parser = ArchiveParserFactory.create(emptyFile);
 
-        assertThrows(
+        assertThrowsStep(
                 RuntimeException.class,
                 parser::initScan,
                 "Should throw RuntimeException for empty file as ZIP"
@@ -81,11 +83,11 @@ class CorruptedArchiveTest {
             partialZip[i] = (byte) (i & 0xFF);
         }
 
-        assertDoesNotThrow(() -> Files.write(truncatedZip, partialZip));
+        assertDoesNotThrowStep(() -> Files.write(truncatedZip, partialZip), FILE_CREATION_SHOULD_NOT_THROW);
 
         final var parser = ArchiveParserFactory.create(truncatedZip);
 
-        assertThrows(
+        assertThrowsStep(
                 RuntimeException.class,
                 parser::initScan,
                 "Should throw RuntimeException for truncated ZIP"
@@ -96,16 +98,19 @@ class CorruptedArchiveTest {
     void testCorruptedTarGzArchive() {
         final var corruptedTarGz = tempDir.resolve("corrupted.tar.gz");
 
-        assertDoesNotThrow(() -> Files.write(corruptedTarGz, new byte[]{(byte) 0x1F, (byte) 0x8B, (byte) 0x08, (byte) 0xFF, (byte) 0xFF}));
+        assertDoesNotThrowStep(
+                () -> Files.write(corruptedTarGz, new byte[]{(byte) 0x1F, (byte) 0x8B, (byte) 0x08, (byte) 0xFF, (byte) 0xFF}),
+                FILE_CREATION_SHOULD_NOT_THROW
+        );
 
         final var parser = ArchiveParserFactory.create(corruptedTarGz);
 
-        final var exception = assertThrows(
+        final var exception = assertThrowsStep(
                 RuntimeException.class,
                 parser::initScan,
                 "Should throw RuntimeException for corrupted TAR.GZ"
         );
-        assertTrue(
+        assertTrueStep(
                 exception.getMessage().contains("Failed to parse"),
                 "Exception message should contain 'Failed to parse' for corrupted TAR.GZ"
         );
@@ -115,16 +120,16 @@ class CorruptedArchiveTest {
     void testCorruptedTarXzArchive() {
         final var corruptedTarXz = tempDir.resolve("corrupted.tar.xz");
 
-        assertDoesNotThrow(() -> Files.write(corruptedTarXz, new byte[]{(byte) 0xFD, (byte) 0x37, (byte) 0x7A, (byte) 0x58, (byte) 0x5A, (byte) 0x00, (byte) 0xFF}));
+        assertDoesNotThrowStep(() -> Files.write(corruptedTarXz, new byte[]{(byte) 0xFD, (byte) 0x37, (byte) 0x7A, (byte) 0x58, (byte) 0x5A, (byte) 0x00, (byte) 0xFF}), FILE_CREATION_SHOULD_NOT_THROW);
 
         final var parser = ArchiveParserFactory.create(corruptedTarXz);
 
-        final var exception = assertThrows(
+        final var exception = assertThrowsStep(
                 RuntimeException.class,
                 parser::initScan,
                 "Should throw RuntimeException for corrupted TAR.XZ"
         );
-        assertTrue(
+        assertTrueStep(
                 exception.getMessage().contains("Failed to parse"),
                 "Exception message should contain 'Failed to parse' for corrupted TAR.XZ"
         );
@@ -136,7 +141,7 @@ class CorruptedArchiveTest {
 
         final var parser = ArchiveParserFactory.create(nonExistent);
 
-        assertThrows(
+        assertThrowsStep(
                 RuntimeException.class,
                 parser::initScan,
                 "Should throw RuntimeException for non-existent archive"
@@ -147,28 +152,29 @@ class CorruptedArchiveTest {
     void testValidZipReturnsEntries() {
         final var validZip = tempDir.resolve("valid.zip");
 
-        assertDoesNotThrow(
+        assertDoesNotThrowStep(
                 () -> {
                     try (final var zipOutputStream = new java.util.zip.ZipOutputStream(Files.newOutputStream(validZip))) {
                         zipOutputStream.putNextEntry(new java.util.zip.ZipEntry("test.txt"));
                         zipOutputStream.write("Hello".getBytes());
                         zipOutputStream.closeEntry();
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
         
         final var parser = ArchiveParserFactory.create(validZip);
         final var descriptor = parser.initScan();
         
-        assertEquals(1, descriptor.entries().size(), "Should have exactly 1 entry in valid ZIP");
-        assertEquals("test.txt", descriptor.entries().getFirst().path(), "Entry final var should be 'test.txt'");
+        assertEqualsStep(1, descriptor.entries().size(), "Should have exactly 1 entry in valid ZIP");
+        assertEqualsStep("test.txt", descriptor.entries().getFirst().path(), "Entry final var should be 'test.txt'");
     }
 
     @Test
     void testArchiveWithOnlyDirectories() {
         final var zipWithDirs = tempDir.resolve("dirs_only.zip");
 
-        assertDoesNotThrow(
+        assertDoesNotThrowStep(
                 () -> {
                     try (final var zipOutputStream = new java.util.zip.ZipOutputStream(Files.newOutputStream(zipWithDirs))) {
                         zipOutputStream.putNextEntry(new java.util.zip.ZipEntry("dir1/"));
@@ -176,14 +182,15 @@ class CorruptedArchiveTest {
                         zipOutputStream.putNextEntry(new java.util.zip.ZipEntry("dir2/"));
                         zipOutputStream.closeEntry();
                     }
-                }
+                },
+                ARCHIVE_PARSING_SHOULD_NOT_THROW
         );
 
         
         final var parser = ArchiveParserFactory.create(zipWithDirs);
         final var descriptor = parser.initScan();
         
-        assertTrue(
+        assertTrueStep(
                 descriptor.entries().isEmpty(),
                 "Should have no file entries when archive contains only directories"
         );

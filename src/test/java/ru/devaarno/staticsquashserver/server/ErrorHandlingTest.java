@@ -29,8 +29,9 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
 
 /**
  * Tests for Stage 8: Error Handling and Application Termination.
@@ -76,39 +77,39 @@ class ErrorHandlingTest {
     @Test
     void testNormalRequest() {
         try (Http1ClientResponse response = client.get("/normal.txt").request()) {
-            assertEquals(200, response.status().code(), "Response status should be 200 for /normal.txt");
+            assertEqualsStep(200, response.status().code(), "Response status should be 200 for /normal.txt");
             String content = response.entity().as(String.class);
-            assertEquals("Normal content", content, "Content should match for /normal.txt");
+            assertEqualsStep("Normal content", content, "Content should match for /normal.txt");
         }
     }
 
     @Test
     void testRuntimeExceptionHandling() {
         try (Http1ClientResponse response = client.get("/error-simulated").request()) {
-            assertEquals(500, response.status().code(), "Response status should be 500 for /error-simulated");
+            assertEqualsStep(500, response.status().code(), "Response status should be 500 for /error-simulated");
             String content = response.entity().as(String.class);
-            assertTrue(content.contains("Error"), "Content should contain 'Error' for /error-simulated");
+            assertTrueStep(content.contains("Error"), "Content should contain 'Error' for /error-simulated");
         }
     }
 
     @Test
     void testIOExceptionHandling() {
         try (Http1ClientResponse response = client.get("/io-error").request()) {
-            assertEquals(500, response.status().code(), "Response status should be 500 for /io-error");
+            assertEqualsStep(500, response.status().code(), "Response status should be 500 for /io-error");
             String content = response.entity().as(String.class);
-            assertTrue(content.contains("IO Error"), "Content should contain 'IO Error' for /io-error");
+            assertTrueStep(content.contains("IO Error"), "Content should contain 'IO Error' for /io-error");
         }
     }
 
     @Test
     void testNotFoundHandling() {
         try (Http1ClientResponse response = client.get("/nonexistent").request()) {
-            assertEquals(404, response.status().code(), "Response status should be 404 for /nonexistent");
+            assertEqualsStep(404, response.status().code(), "Response status should be 404 for /nonexistent");
         }
     }
 
     @Test
-    void testConcurrentErrorHandling() throws Exception {
+    void testConcurrentErrorHandling() {
         int concurrentRequests = 10;
         Thread[] threads = new Thread[concurrentRequests];
         final int[] errorCount = {0};
@@ -129,10 +130,10 @@ class ErrorHandlingTest {
             threads[i].start();
         }
         
-        for (Thread thread : threads) {
-            thread.join(5000);
+        for (final var thread : threads) {
+            assertDoesNotThrowStep(() -> thread.join(5000), "Thread join should not throw");
         }
         
-        assertTrue(errorCount[0] + successCount[0] > 0, "At least one request should succeed or error");
+        assertTrueStep(errorCount[0] + successCount[0] > 0, "At least one request should succeed or error");
     }
 }

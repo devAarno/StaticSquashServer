@@ -34,33 +34,32 @@ import java.nio.file.Path;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
-import java.util.zip.CRC32;
 
 import static io.helidon.http.HeaderNames.CONTENT_LENGTH;
 import static io.helidon.http.HeaderNames.CONTENT_TYPE;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertDoesNotThrowStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertEqualsStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertFalseStep;
+import static ru.devaarno.staticsquashserver.AllureWrapper.assertTrueStep;
+import static ru.devaarno.staticsquashserver.Crc32.ALLURE_INDEX_HTML_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.ALLURE_SUMMARY_JSON_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.APP_JS_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.FILE_WITH_SPACES_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.HIDDEN_FILE_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.INDEX_HTML_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.LEVEL3_JSON_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.LOGO_PNG_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.REPORT_JSON_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.SMALL_SVG_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.STYLE_CSS_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.VENDOR_JS_CRC32;
+import static ru.devaarno.staticsquashserver.Crc32.crc32;
 
 @ParameterizedClass
 @ValueSource(strings = {"tar.gz", "tar.xz", "zip"})
-// @TestInstance(PER_CLASS) does not alloed here due to compilation errors
+// @TestInstance(PER_CLASS) does not allow here due to compilation errors
 class ArchiveWebServerIntegrationTest {
-
-    private static final long INDEX_HTML_CRC32 = 3005742938L;
-    private static final long REPORT_JSON_CRC32 = 2840432823L;
-    private static final long STYLE_CSS_CRC32 = 791642431L;
-    private static final long LEVEL3_JSON_CRC32 = 4118783144L;
-    private static final long FILE_WITH_SPACES_CRC32 = 832580676L;
-    private static final long HIDDEN_FILE_CRC32 = 3550211444L;
-    private static final long ALLURE_INDEX_HTML_CRC32 = 925851897L;
-    private static final long ALLURE_SUMMARY_JSON_CRC32 = 1374149304L;
-    private static final long LOGO_PNG_CRC32 = 3173656689L;
-    private static final long SMALL_SVG_CRC32 = 2192869760L;
-    private static final long APP_JS_CRC32 = 1244231727L;
-    private static final long VENDOR_JS_CRC32 = 3801644746L;
 
     private static final String MSG_RESPONSE_STATUS = "Response status should be";
     private static final String MSG_CONTENT_TYPE = "Content type should be";
@@ -77,7 +76,7 @@ class ArchiveWebServerIntegrationTest {
         if (INITIALIZED.compareAndSet(false, true)) {
             server = new ArchiveWebServer(
                     CliConfigBuilder.build(
-                            assertDoesNotThrow(
+                            assertDoesNotThrowStep(
                                     () -> Path.of(Objects.requireNonNull(
                                             ArchiveWebServerIntegrationTest.class.getResource("/test_archives/test." + extension)
                                     ).toURI()),
@@ -110,31 +109,29 @@ class ArchiveWebServerIntegrationTest {
     @MethodSource("filesWithCrc32")
     void testFileWithCrc32(final String path, final String contentType, final long expectedCrc32) {
         try (final var response = getClient().get(path).request()) {
-            assertEquals(200, response.status().code(), MSG_RESPONSE_STATUS + " 200 for " + path);
-            assertEquals(contentType, response.headers().first(CONTENT_TYPE).orElse(""), MSG_CONTENT_TYPE + " " + path);
-            assertTrue(response.entity().hasEntity(), MSG_ENTITY_EXISTS + " " + path);
-            final CRC32 crc32 = new CRC32();
-            crc32.update(response.entity().as(byte[].class));
-            assertEquals(expectedCrc32, crc32.getValue(), String.format(MSG_CRC32_MISMATCH, path));
+            assertEqualsStep(200, response.status().code(), MSG_RESPONSE_STATUS + " 200 for " + path);
+            assertEqualsStep(contentType, response.headers().first(CONTENT_TYPE).orElse(""), MSG_CONTENT_TYPE + " " + path);
+            assertTrueStep(response.entity().hasEntity(), MSG_ENTITY_EXISTS + " " + path);
+            assertEqualsStep(expectedCrc32, crc32(response.entity().as(byte[].class)), String.format(MSG_CRC32_MISMATCH, path));
         }
     }
 
     @Test
     void testNotFound() {
         try (final var response = getClient().get("/nonexistent.txt").request()) {
-            assertEquals(404, response.status().code(), "404 status for nonexistent file");
-            assertTrue(response.entity().hasEntity(), "Response should have entity for 404");
-            assertEquals("Not found", response.entity().as(String.class), "404 response body");
+            assertEqualsStep(404, response.status().code(), "404 status for nonexistent file");
+            assertTrueStep(response.entity().hasEntity(), "Response should have entity for 404");
+            assertEqualsStep("Not found", response.entity().as(String.class), "404 response body");
         }
     }
 
     @Test
     void testEmptyFile() {
         try (final var response = getClient().get("/empty_file.txt").request()) {
-            assertEquals(200, response.status().code(), MSG_RESPONSE_STATUS + " 200 for empty file");
-            assertEquals(MediaTypes.TEXT_PLAIN.text(), response.headers().first(CONTENT_TYPE).orElse(""), MSG_CONTENT_TYPE + " empty file");
-            assertEquals("0", response.headers().first(CONTENT_LENGTH).orElse("0"), "Content length should be 0");
-            assertFalse(response.entity().hasEntity(), "Empty file should not have entity");
+            assertEqualsStep(200, response.status().code(), MSG_RESPONSE_STATUS + " 200 for empty file");
+            assertEqualsStep(MediaTypes.TEXT_PLAIN.text(), response.headers().first(CONTENT_TYPE).orElse(""), MSG_CONTENT_TYPE + " empty file");
+            assertEqualsStep("0", response.headers().first(CONTENT_LENGTH).orElse("0"), "Content length should be 0");
+            assertFalseStep(response.entity().hasEntity(), "Empty file should not have entity");
         }
     }
 

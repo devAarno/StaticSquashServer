@@ -22,10 +22,8 @@ package ru.devaarno.staticsquashserver.archive;
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipFile;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -76,25 +74,14 @@ public final class ZipArchiveParser implements ArchiveParser {
     }
     
     @Override
-    public void fillOutput(final String entryPath, final OutputStream outputStream) throws IOException {
-        try (final var zipFile = ZipFile.builder().setPath(actualArchivePath).get()) {
-            ZipArchiveEntry entry = zipFile.getEntry(entryPath);
-            
-            if (entry == null) {
-                throw new FileNotFoundException();
-            }
-            
-            zipFile.getInputStream(entry).transferTo(outputStream);
-        }
-    }
-
-    @Override
     public void forEachEntry(BiConsumer<String, InputStream> action) throws IOException {
         try (final var zipFile = ZipFile.builder().setPath(actualArchivePath).get()) {
             final var entries = zipFile.getEntries();
             while (entries.hasMoreElements()) {
                 final var entry = entries.nextElement();
-                action.accept(entry.getName(), zipFile.getInputStream(entry));
+                try (final var inputStream = zipFile.getInputStream(entry)) {
+                    action.accept(entry.getName(), inputStream);
+                }
             }
         }
     }
