@@ -11,18 +11,18 @@ This document provides instructions for AI agents (including opencode, Qwen, Goo
 ### Tech Stack
 
 - **Java**: 25
-- **Framework**: Helidon SE 4.5.6 (webserver, http-media, logging-jul)
+- **Framework**: Helidon SE 4.5.8 (webserver, http-media, logging-jul)
 - **Archive Handling**: Apache Commons Compress 1.28.0
 - **CLI**: JCommander 3.0
-- **Compression Libraries**: commons-io 2.22.0, xz 1.12
+- **Compression Libraries**: commons-io 2.22.0, xz 1.13
 - **Build Tool**: Maven (shade plugin for fat JAR)
 - **Target**: GraalVM Native Image support (native-maven-plugin, musl static)
 
 ### Test Stack
 
 - **JUnit**: 6.1.3 (junit-jupiter, junit-bom)
-- **Allure**: 3.1.1 (allure-junit-platform, allure-maven plugin)
-- **Mockito**: 5.24.0 (mockito-core, mockito-junit-jupiter) + byte-buddy-agent
+- **Allure**: 3.2.0 (allure-junit-platform, allure-maven plugin)
+- **Mockito**: 5.25.0 (mockito-core, mockito-junit-jupiter) + byte-buddy-agent
 - **Helidon Testing**: helidon-webserver-testing-junit5, helidon-webclient
 - **Coverage/Quality**: JaCoCo 0.8.16, SonarQube scanner, slf4j-nop
 

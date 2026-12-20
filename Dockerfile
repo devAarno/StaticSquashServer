@@ -10,8 +10,8 @@ ARG AUTHOR="Parkhomenko Stanislav"
 # ============================================================
 # Stage 1: build JAR
 # ============================================================
-# maven:3.10.0-eclipse-temurin-27-alpine
-FROM maven@sha256:2b0bcb107f5bc92806b77ec1e5179a1fdee9f57811e252e67db94168c2661942 AS builder
+# maven:3.10.3-eclipse-temurin-27-alpine
+FROM maven@sha256:448f6f65f8eace79e131e98e33d314f3bb2417e3d63c5aa8a4ff2b8db5778d87 AS builder
 
 WORKDIR /build
 
@@ -29,10 +29,10 @@ RUN --mount=type=bind,source=pom.xml,target=/build/pom.xml \
 # ============================================================
 # Stage 2: native image (shares the same cache mounts)
 # ============================================================
-# ghcr.io/graalvm/native-image-community:25i4-muslib-ol10
-FROM ghcr.io/graalvm/native-image-community@sha256:d5d1ae65e57ada8e2eb703ca3e6bdb86896d4a9c595645e74e762a5f564255a1 AS native_builder
+# ghcr.io/graalvm/native-image-community:25i6-muslib-ol10
+FROM ghcr.io/graalvm/native-image-community@sha256:aa91a38081da1af98abc5a12037ab50151d7d8ac5e2fff86ae5da727b2452298 AS native_builder
 
-# See maven:3.10.0 for details
+# See maven:3.10.3 for details
 ENV MAVEN_HOME=/usr/share/maven
 COPY --link --from=builder ${MAVEN_HOME} ${MAVEN_HOME}
 RUN ln -s ${MAVEN_HOME}/bin/mvn /usr/bin/mvn
@@ -54,7 +54,7 @@ RUN --mount=type=bind,source=pom.xml,target=/build/pom.xml \
 # Stage 3: JVM runtime
 # ============================================================
 # gcr.io/distroless/java25:nonroot
-FROM gcr.io/distroless/java25@sha256:5d3177252775d4b01603470fe21c015393019089904f68724bd37242e4bc6e6d AS default
+FROM gcr.io/distroless/java25@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca AS default
 
 ARG TITLE
 ARG DESC

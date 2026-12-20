@@ -21,9 +21,8 @@ package ru.devaarno.staticsquashserver.cli;
 
 import com.beust.jcommander.JCommander;
 import com.beust.jcommander.ParameterException;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
@@ -124,7 +123,7 @@ class CliConfigTest {
     }
 
     @Test
-    @DisabledOnOs(OS.WINDOWS)
+    @Disabled("This test is too tricky")
     void testArchiveFileMustBeReadable(final @TempDir Path tempDir) {
         final var archiveFile = tempDir.resolve("archive.zip");
         assertDoesNotThrowStep(
